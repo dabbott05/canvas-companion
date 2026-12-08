@@ -36,7 +36,19 @@ export interface CourseSummary {
   syllabus: SyllabusKind
   dueThisWeek: number
   missingCount: number
+  /** Starred (favorited) in Canvas. */
+  starred: boolean
+  /** The course's (or its term's) end date has passed. */
+  ended: boolean
+  /** Shown unless you choose to see all courses. */
+  shownByDefault: boolean
 }
+
+/**
+ * How the default course list was picked: courses starred in Canvas, or, when nothing
+ * (or everything) is starred, courses that haven't ended.
+ */
+export type CourseSelection = 'starred' | 'current'
 
 export type ItemKind =
   | 'assignment'
@@ -95,6 +107,7 @@ export interface DashboardData {
   baseUrl: string
   fetchedAt: string
   courses: CourseSummary[]
+  courseSelection: CourseSelection
   due: DueItem[]
   missing: MissingItem[]
   announcements: Announcement[]

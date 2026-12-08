@@ -30,12 +30,21 @@ async function main() {
     assert.deepEqual(data.warnings, [], 'no section should fail')
     assert.equal(data.userName, 'Sam')
 
-    // Pagination: 6 courses served 2 per page, minus the one you can't open yet.
-    assert.equal(requests.filter((r) => r.startsWith('GET /api/v1/courses?')).length, 3)
+    // Pagination: 7 courses served 2 per page, minus the one you can't open yet.
+    assert.equal(requests.filter((r) => r.startsWith('GET /api/v1/courses?')).length, 4)
     assert.deepEqual(
       data.courses.map((c) => c.id),
-      [101, 102, 103, 104, 105]
+      [101, 102, 103, 104, 107, 105]
     )
+
+    // Starred courses are shown by default; the rest are there for "Show all".
+    assert.equal(data.courseSelection, 'starred')
+    assert.deepEqual(
+      data.courses.filter((c) => c.shownByDefault).map((c) => c.id),
+      [101, 102, 103, 104]
+    )
+    assert.equal(data.courses.find((c) => c.id === 107)?.ended, true)
+    assert.equal(data.courses.find((c) => c.id === 105)?.ended, false)
 
     const course = (id: number) => data.courses.find((c) => c.id === id)!
     assert.equal(course(101).score, 88.42)
@@ -111,6 +120,20 @@ async function main() {
     )
   } finally {
     server.close()
+  }
+
+  // With nothing starred, show courses that haven't ended instead.
+  const unstarred = await startMockCanvas(0, { starred: false })
+  try {
+    const data = await buildDashboard(new CanvasClient(unstarred.baseUrl, MOCK_TOKEN))
+    assert.equal(data.courseSelection, 'current')
+    assert.deepEqual(
+      data.courses.filter((c) => c.shownByDefault).map((c) => c.id),
+      [101, 102, 103, 104, 105]
+    )
+    console.log('Nothing-starred fallback checks passed.')
+  } finally {
+    unstarred.server.close()
   }
 }
 

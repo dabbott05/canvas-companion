@@ -32,7 +32,11 @@ interface RawCourse {
   hide_final_grades?: boolean
   apply_assignment_group_weights?: boolean
   syllabus_body?: string | null
-  term?: { name?: string } | null
+  term?: { name?: string; end_at?: string | null } | null
+  end_at?: string | null
+  restrict_enrollments_to_course_dates?: boolean
+  /** Present when the request includes "favorites": the course is starred in Canvas. */
+  is_favorite?: boolean
   enrollments?: RawEnrollment[]
 }
 interface RawGroup {
@@ -126,7 +130,7 @@ export async function buildDashboard(client: CanvasClient, opts: BuildOptions = 
     client.getAll<RawCourse>('/api/v1/courses', {
       enrollment_state: 'active',
       enrollment_type: 'student',
-      'include[]': ['total_scores', 'term', 'syllabus_body']
+      'include[]': ['total_scores', 'term', 'syllabus_body', 'favorites']
     }),
     soft<RawColors>('Course colors', {}, () => client.get<RawColors>('/api/v1/users/self/colors'))
   ])
@@ -246,8 +250,21 @@ export async function buildDashboard(client: CanvasClient, opts: BuildOptions = 
   const isOpen = (item: DueItem) =>
     !item.status.submitted && !item.status.excused && !item.status.markedDone && !item.status.graded
 
+  // Which courses to show by default: the ones starred in Canvas (what the Canvas dashboard
+  // shows). With no stars, or every course starred, fall back to courses that haven't ended,
+  // since Canvas often leaves old courses "active".
+  const starredCount = courses.filter((c) => c.is_favorite).length
+  const courseSelection = starredCount > 0 && starredCount < courses.length ? 'starred' : 'current'
+  const hasEnded = (course: RawCourse) => {
+    const end = course.restrict_enrollments_to_course_dates
+      ? course.end_at
+      : (course.term?.end_at ?? course.end_at)
+    return !!end && Date.parse(end) < now.getTime()
+  }
+
   const summaries: CourseSummary[] = courses
     .map((course, index): CourseSummary => {
+      const ended = hasEnded(course)
       const enrollment = course.enrollments?.find((e) => e.type === 'student') ?? course.enrollments?.[0]
       const groups: GradeGroup[] = [...groupLists[index]]
         .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
@@ -273,7 +290,10 @@ export async function buildDashboard(client: CanvasClient, opts: BuildOptions = 
         dueThisWeek: due.filter(
           (d) => d.courseId === course.id && isOpen(d) && Date.parse(d.dueAt) < weekEnd
         ).length,
-        missingCount: missing.filter((m) => m.courseId === course.id).length
+        missingCount: missing.filter((m) => m.courseId === course.id).length,
+        starred: !!course.is_favorite,
+        ended,
+        shownByDefault: courseSelection === 'starred' ? !!course.is_favorite : !ended
       }
     })
     .sort((a, b) => a.name.localeCompare(b.name))
@@ -283,6 +303,7 @@ export async function buildDashboard(client: CanvasClient, opts: BuildOptions = 
     baseUrl: client.baseUrl,
     fetchedAt: now.toISOString(),
     courses: summaries,
+    courseSelection,
     due,
     missing,
     announcements,

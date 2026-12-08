@@ -19,7 +19,11 @@ function at(now: Date, dayOffset: number, hour: number, minute = 0): string {
 
 const SYLLABUS_TEXT = `<h2>Course Syllabus</h2><p>${'Grading is based on exams, quizzes, labs and participation. '.repeat(8)}</p>`
 
+/** Courses starred in Canvas when the mock runs with `starred: true`. */
+const STARRED = new Set([101, 102, 103, 104])
+
 function fixtures(now: Date) {
+  const fall = { name: 'Fall 2026', end_at: at(now, 20, 0) }
   const courses = [
     {
       id: 101,
@@ -27,7 +31,7 @@ function fixtures(now: Date) {
       course_code: 'BIO 201',
       apply_assignment_group_weights: true,
       syllabus_body: SYLLABUS_TEXT,
-      term: { name: 'Fall 2026' },
+      term: fall,
       enrollments: [{ type: 'student', computed_current_score: 88.42, computed_current_grade: 'B+' }]
     },
     {
@@ -36,7 +40,7 @@ function fixtures(now: Date) {
       course_code: 'CHEM 110',
       apply_assignment_group_weights: true,
       syllabus_body: '<p>See the <a href="/courses/102/files/555/download">syllabus PDF</a>.</p>',
-      term: { name: 'Fall 2026' },
+      term: fall,
       enrollments: [{ type: 'student', computed_current_score: 81.9, computed_current_grade: 'B-' }]
     },
     {
@@ -45,7 +49,7 @@ function fixtures(now: Date) {
       course_code: 'ENGL 102',
       apply_assignment_group_weights: false,
       syllabus_body: null,
-      term: { name: 'Fall 2026' },
+      term: fall,
       enrollments: [{ type: 'student', computed_current_score: 93.1, computed_current_grade: 'A' }]
     },
     {
@@ -55,7 +59,7 @@ function fixtures(now: Date) {
       apply_assignment_group_weights: true,
       hide_final_grades: true,
       syllabus_body: SYLLABUS_TEXT,
-      term: { name: 'Fall 2026' },
+      term: fall,
       enrollments: [{ type: 'student' }]
     },
     {
@@ -64,10 +68,20 @@ function fixtures(now: Date) {
       course_code: 'UNIV 100',
       apply_assignment_group_weights: false,
       syllabus_body: '<p>Pass/fail seminar.</p>',
-      term: { name: 'Fall 2026' },
+      term: fall,
       enrollments: [{ type: 'student', computed_current_score: null, computed_current_grade: null }]
     },
-    { id: 106, access_restricted_by_date: true }
+    { id: 106, access_restricted_by_date: true },
+    {
+      // Last year's course that Canvas still lists as active.
+      id: 107,
+      name: 'PSYC 101: Intro to Psychology',
+      course_code: 'PSYC 101',
+      apply_assignment_group_weights: false,
+      syllabus_body: null,
+      term: { name: 'Spring 2025', end_at: at(now, -200, 0) },
+      enrollments: [{ type: 'student', computed_current_score: 91.2, computed_current_grade: 'A-' }]
+    }
   ]
 
   const groups: Record<number, unknown[]> = {
@@ -92,7 +106,8 @@ function fixtures(now: Date) {
       { id: 12, name: 'WebAssign', position: 2, group_weight: 25, rules: {} },
       { id: 13, name: 'Quizzes', position: 3, group_weight: 15, rules: { drop_lowest: 2 } }
     ],
-    105: []
+    105: [],
+    107: []
   }
 
   const sub = (s: Record<string, boolean>) => ({
@@ -301,7 +316,15 @@ function paginate(req: IncomingMessage, res: ServerResponse, origin: string, ite
   send(res, 200, slice, links.length ? { Link: links.join(',') } : {})
 }
 
-export function startMockCanvas(port = 4010): Promise<{ server: Server; baseUrl: string; requests: string[] }> {
+export interface MockOptions {
+  /** Whether some courses are starred in Canvas (default true). */
+  starred?: boolean
+}
+
+export function startMockCanvas(
+  port = 4010,
+  { starred = true }: MockOptions = {}
+): Promise<{ server: Server; baseUrl: string; requests: string[] }> {
   const requests: string[] = []
   let rateLimitedOnce = false
 
@@ -320,7 +343,14 @@ export function startMockCanvas(port = 4010): Promise<{ server: Server; baseUrl:
     if (path === '/api/v1/users/self') return send(res, 200, { id: 1, name: 'Sample Student', short_name: 'Sam' })
     if (path === '/api/v1/users/self/colors') return send(res, 200, data.colors)
     // Pages of 2 regardless of per_page, so pagination always gets exercised.
-    if (path === '/api/v1/courses') return paginate(req, res, origin, data.courses, 2)
+    if (path === '/api/v1/courses') {
+      // Like Canvas, is_favorite only comes back when the request asks for it.
+      const withFavorites = url.searchParams.getAll('include[]').includes('favorites')
+      const courses = withFavorites
+        ? data.courses.map((c) => ({ ...c, is_favorite: starred && STARRED.has(c.id) }))
+        : data.courses
+      return paginate(req, res, origin, courses, 2)
+    }
 
     const groupMatch = path.match(/^\/api\/v1\/courses\/(\d+)\/assignment_groups$/)
     if (groupMatch) {

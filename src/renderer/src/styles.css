@@ -304,6 +304,15 @@ button {
   cursor: pointer;
   align-self: center;
 }
+.filter-pill .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.btn.small-btn {
+  padding: 3px 10px;
+  font-size: 12.5px;
+}
 .filter-pill .x {
   color: var(--muted);
   font-size: 16px;
@@ -368,6 +377,9 @@ button {
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.03em;
+}
+.course-note {
+  color: var(--warn);
 }
 .course-titles h3 {
   font-size: 14.5px;

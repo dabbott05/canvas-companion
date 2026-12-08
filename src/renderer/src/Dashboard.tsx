@@ -21,20 +21,39 @@ const isOpen = (item: DueItem) =>
 
 const isGradedWork = (item: DueItem) => ['assignment', 'quiz', 'discussion'].includes(item.kind)
 
+const SHOW_ALL_KEY = 'showAllCourses'
+
 export function Dashboard({ data, refreshing, refreshError, onRefresh, onSettings }: Props) {
-  const [courseFilter, setCourseFilter] = useState<number | null>(null)
+  const [selectedCourse, setCourseFilter] = useState<number | null>(null)
+  const [showAll, setShowAll] = useState(() => localStorage.getItem(SHOW_ALL_KEY) === 'true')
   const now = useNow(30_000)
+
+  const toggleShowAll = () => {
+    localStorage.setItem(SHOW_ALL_KEY, String(!showAll))
+    setShowAll(!showAll)
+  }
 
   const colorFor = useMemo(() => {
     const map = assignCourseColors(data.courses)
     return (id: number | null) => (id != null ? map.get(id) : undefined) ?? NEUTRAL_COLOR
   }, [data.courses])
 
-  const inFilter = (id: number | null) => courseFilter === null || id === courseFilter
-  const due = data.due.filter((d) => inFilter(d.courseId))
-  const missing = data.missing.filter((m) => inFilter(m.courseId))
-  const announcements = data.announcements.filter((a) => inFilter(a.courseId))
-  const filteredCourse = data.courses.find((c) => c.id === courseFilter) ?? null
+  // Starred courses by default (or current ones when nothing is starred); everything when showAll.
+  const courses = showAll
+    ? [...data.courses].sort((a, b) => Number(b.shownByDefault) - Number(a.shownByDefault))
+    : data.courses.filter((c) => c.shownByDefault)
+  const hideableCount = data.courses.filter((c) => !c.shownByDefault).length
+  const visibleIds = new Set(courses.map((c) => c.id))
+  const courseFilter = selectedCourse !== null && visibleIds.has(selectedCourse) ? selectedCourse : null
+
+  // Items with no course (your own to-dos) always show.
+  const inView = (id: number | null) =>
+    courseFilter === null ? id === null || visibleIds.has(id) : id === courseFilter
+  const due = data.due.filter((d) => inView(d.courseId))
+  const missing = data.missing.filter((m) => inView(m.courseId))
+  const announcements = data.announcements.filter((a) => inView(a.courseId))
+  const filteredCourse = courses.find((c) => c.id === courseFilter) ?? null
+  const selectionLabel = data.courseSelection === 'starred' ? 'Starred in Canvas' : 'Current courses'
 
   const today = new Date(now)
   today.setHours(0, 0, 0, 0)
@@ -90,20 +109,45 @@ export function Dashboard({ data, refreshing, refreshError, onRefresh, onSetting
 
         <section>
           <div className="section-head">
-            <h2>Courses</h2>
-            <span className="muted small">Click a course to filter everything below</span>
+            <div className="title-block">
+              <h2>Courses</h2>
+              <span className="muted small">{showAll ? 'All active courses' : selectionLabel}</span>
+            </div>
+            <div className="row gap">
+              <span className="muted small">Click a course to filter everything below</span>
+              {hideableCount > 0 && (
+                <button className="btn small-btn" onClick={toggleShowAll}>
+                  {showAll
+                    ? data.courseSelection === 'starred'
+                      ? 'Show starred only'
+                      : 'Show current only'
+                    : `Show all ${data.courses.length}`}
+                </button>
+              )}
+            </div>
           </div>
           {data.courses.length === 0 ? (
             <p className="empty">No active courses found for this account.</p>
+          ) : courses.length === 0 ? (
+            <p className="empty">No courses to show. Star the ones you're taking in Canvas, or show all courses.</p>
           ) : (
             <div className="course-grid">
-              {data.courses.map((course) => (
+              {courses.map((course) => (
                 <CourseCard
                   key={course.id}
                   course={course}
                   color={colorFor(course.id)}
                   selected={courseFilter === course.id}
                   dimmed={courseFilter !== null && courseFilter !== course.id}
+                  note={
+                    course.shownByDefault
+                      ? null
+                      : course.ended
+                        ? 'Ended'
+                        : data.courseSelection === 'starred'
+                          ? 'Not starred'
+                          : null
+                  }
                   onSelect={() => setCourseFilter(courseFilter === course.id ? null : course.id)}
                 />
               ))}
@@ -163,9 +207,11 @@ function CourseCard(props: {
   color: string
   selected: boolean
   dimmed: boolean
+  /** Why the course is normally hidden, shown when you're viewing all courses. */
+  note: string | null
   onSelect(): void
 }) {
-  const { course, color, selected, dimmed, onSelect } = props
+  const { course, color, selected, dimmed, note, onSelect } = props
   const weightedGroups = course.groups.filter((g) => (g.weight ?? 0) > 0)
 
   return (
@@ -182,6 +228,7 @@ function CourseCard(props: {
         <div className="course-titles">
           <span className="course-code">
             {course.code && !course.name.includes(course.code) ? course.code : (course.term ?? course.code)}
+            {note && <span className="course-note"> · {note}</span>}
           </span>
           <h3 title={course.name}>{course.name}</h3>
         </div>

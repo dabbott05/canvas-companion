@@ -1,7 +1,7 @@
 {
   "userName": "Sam",
   "baseUrl": "https://canvas.example.edu",
-  "fetchedAt": "2026-12-08T03:34:59.846Z",
+  "fetchedAt": "2026-12-08T03:48:32.204Z",
   "courses": [
     {
       "id": 101,
@@ -42,7 +42,10 @@
       ],
       "syllabus": "text",
       "dueThisWeek": 2,
-      "missingCount": 1
+      "missingCount": 1,
+      "starred": true,
+      "ended": false,
+      "shownByDefault": true
     },
     {
       "id": 102,
@@ -83,7 +86,10 @@
       ],
       "syllabus": "file",
       "dueThisWeek": 1,
-      "missingCount": 1
+      "missingCount": 1,
+      "starred": true,
+      "ended": false,
+      "shownByDefault": true
     },
     {
       "id": 103,
@@ -112,7 +118,10 @@
       ],
       "syllabus": "none",
       "dueThisWeek": 2,
-      "missingCount": 0
+      "missingCount": 0,
+      "starred": true,
+      "ended": false,
+      "shownByDefault": true
     },
     {
       "id": 104,
@@ -147,7 +156,29 @@
       ],
       "syllabus": "text",
       "dueThisWeek": 1,
-      "missingCount": 0
+      "missingCount": 0,
+      "starred": true,
+      "ended": false,
+      "shownByDefault": true
+    },
+    {
+      "id": 107,
+      "name": "PSYC 101: Intro to Psychology",
+      "code": "PSYC 101",
+      "term": "Spring 2025",
+      "color": null,
+      "url": "https://canvas.example.edu/courses/107",
+      "score": 91.2,
+      "grade": "A-",
+      "gradesHidden": false,
+      "weighted": false,
+      "groups": [],
+      "syllabus": "none",
+      "dueThisWeek": 0,
+      "missingCount": 0,
+      "starred": false,
+      "ended": true,
+      "shownByDefault": false
     },
     {
       "id": 105,
@@ -163,9 +194,13 @@
       "groups": [],
       "syllabus": "text",
       "dueThisWeek": 1,
-      "missingCount": 0
+      "missingCount": 0,
+      "starred": false,
+      "ended": false,
+      "shownByDefault": false
     }
   ],
+  "courseSelection": "starred",
   "due": [
     {
       "id": "assignment-9001",
