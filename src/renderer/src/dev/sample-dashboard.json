@@ -1,0 +1,440 @@
+{
+  "userName": "Sam",
+  "baseUrl": "https://canvas.example.edu",
+  "fetchedAt": "2026-12-08T03:34:59.846Z",
+  "courses": [
+    {
+      "id": 101,
+      "name": "BIO 201: Cell Biology",
+      "code": "BIO 201",
+      "term": "Fall 2026",
+      "color": "#2E7D32",
+      "url": "https://canvas.example.edu/courses/101",
+      "score": 88.42,
+      "grade": "B+",
+      "gradesHidden": false,
+      "weighted": true,
+      "groups": [
+        {
+          "name": "Exams",
+          "weight": 45,
+          "dropLowest": 0,
+          "dropHighest": 0
+        },
+        {
+          "name": "Quizzes",
+          "weight": 20,
+          "dropLowest": 1,
+          "dropHighest": 0
+        },
+        {
+          "name": "Labs",
+          "weight": 25,
+          "dropLowest": 0,
+          "dropHighest": 0
+        },
+        {
+          "name": "Participation",
+          "weight": 10,
+          "dropLowest": 0,
+          "dropHighest": 0
+        }
+      ],
+      "syllabus": "text",
+      "dueThisWeek": 2,
+      "missingCount": 1
+    },
+    {
+      "id": 102,
+      "name": "CHEM 110: General Chemistry",
+      "code": "CHEM 110",
+      "term": "Fall 2026",
+      "color": "#C2410C",
+      "url": "https://canvas.example.edu/courses/102",
+      "score": 81.9,
+      "grade": "B-",
+      "gradesHidden": false,
+      "weighted": true,
+      "groups": [
+        {
+          "name": "Midterms",
+          "weight": 40,
+          "dropLowest": 0,
+          "dropHighest": 0
+        },
+        {
+          "name": "Final Exam",
+          "weight": 25,
+          "dropLowest": 0,
+          "dropHighest": 0
+        },
+        {
+          "name": "Homework",
+          "weight": 20,
+          "dropLowest": 2,
+          "dropHighest": 0
+        },
+        {
+          "name": "Labs",
+          "weight": 15,
+          "dropLowest": 0,
+          "dropHighest": 0
+        }
+      ],
+      "syllabus": "file",
+      "dueThisWeek": 1,
+      "missingCount": 1
+    },
+    {
+      "id": 103,
+      "name": "ENGL 102: Writing & Argument",
+      "code": "ENGL 102",
+      "term": "Fall 2026",
+      "color": "#7E3FBF",
+      "url": "https://canvas.example.edu/courses/103",
+      "score": 93.1,
+      "grade": "A",
+      "gradesHidden": false,
+      "weighted": false,
+      "groups": [
+        {
+          "name": "Essays",
+          "weight": 0,
+          "dropLowest": 0,
+          "dropHighest": 0
+        },
+        {
+          "name": "Reading Responses",
+          "weight": 0,
+          "dropLowest": 0,
+          "dropHighest": 0
+        }
+      ],
+      "syllabus": "none",
+      "dueThisWeek": 2,
+      "missingCount": 0
+    },
+    {
+      "id": 104,
+      "name": "MATH 241: Calculus III",
+      "code": "MATH 241",
+      "term": "Fall 2026",
+      "color": "#1D5FC4",
+      "url": "https://canvas.example.edu/courses/104",
+      "score": null,
+      "grade": null,
+      "gradesHidden": true,
+      "weighted": true,
+      "groups": [
+        {
+          "name": "Exams",
+          "weight": 60,
+          "dropLowest": 0,
+          "dropHighest": 0
+        },
+        {
+          "name": "WebAssign",
+          "weight": 25,
+          "dropLowest": 0,
+          "dropHighest": 0
+        },
+        {
+          "name": "Quizzes",
+          "weight": 15,
+          "dropLowest": 2,
+          "dropHighest": 0
+        }
+      ],
+      "syllabus": "text",
+      "dueThisWeek": 1,
+      "missingCount": 0
+    },
+    {
+      "id": 105,
+      "name": "UNIV 100: First-Year Seminar",
+      "code": "UNIV 100",
+      "term": "Fall 2026",
+      "color": null,
+      "url": "https://canvas.example.edu/courses/105",
+      "score": null,
+      "grade": null,
+      "gradesHidden": false,
+      "weighted": false,
+      "groups": [],
+      "syllabus": "text",
+      "dueThisWeek": 1,
+      "missingCount": 0
+    }
+  ],
+  "due": [
+    {
+      "id": "assignment-9001",
+      "kind": "assignment",
+      "title": "Reading Response 12",
+      "courseId": 103,
+      "courseName": "ENGL 102: Writing & Argument",
+      "dueAt": "2026-12-07T15:00:00.000Z",
+      "points": 10,
+      "url": "https://canvas.example.edu/courses/103/assignments/9001",
+      "status": {
+        "submitted": true,
+        "graded": true,
+        "late": false,
+        "missing": false,
+        "excused": false,
+        "markedDone": false
+      }
+    },
+    {
+      "id": "quiz-9002",
+      "kind": "quiz",
+      "title": "Quiz 9: Membrane Transport",
+      "courseId": 101,
+      "courseName": "BIO 201: Cell Biology",
+      "dueAt": "2026-12-08T05:59:00.000Z",
+      "points": 20,
+      "url": "https://canvas.example.edu/courses/101/quizzes/9002",
+      "status": {
+        "submitted": false,
+        "graded": false,
+        "late": false,
+        "missing": false,
+        "excused": false,
+        "markedDone": false
+      }
+    },
+    {
+      "id": "planner_note-9004",
+      "kind": "note",
+      "title": "Email TA about the lab 6 regrade",
+      "courseId": null,
+      "courseName": "Personal",
+      "dueAt": "2026-12-08T18:00:00.000Z",
+      "points": null,
+      "url": null,
+      "status": {
+        "submitted": false,
+        "graded": false,
+        "late": false,
+        "missing": false,
+        "excused": false,
+        "markedDone": false
+      }
+    },
+    {
+      "id": "assignment-9003",
+      "kind": "assignment",
+      "title": "Problem Set 11",
+      "courseId": 102,
+      "courseName": "CHEM 110: General Chemistry",
+      "dueAt": "2026-12-09T05:59:00.000Z",
+      "points": 25,
+      "url": "https://canvas.example.edu/courses/102/assignments/9003",
+      "status": {
+        "submitted": true,
+        "graded": false,
+        "late": false,
+        "missing": false,
+        "excused": false,
+        "markedDone": false
+      }
+    },
+    {
+      "id": "assessment_request-9006",
+      "kind": "peer_review",
+      "title": "Peer review: Final Portfolio draft",
+      "courseId": 103,
+      "courseName": "ENGL 102: Writing & Argument",
+      "dueAt": "2026-12-09T23:00:00.000Z",
+      "points": null,
+      "url": "https://canvas.example.edu/courses/103/assignments/9010/submissions/77",
+      "status": {
+        "submitted": false,
+        "graded": false,
+        "late": false,
+        "missing": false,
+        "excused": false,
+        "markedDone": false
+      }
+    },
+    {
+      "id": "assignment-9005",
+      "kind": "assignment",
+      "title": "WebAssign 14.6",
+      "courseId": 104,
+      "courseName": "MATH 241: Calculus III",
+      "dueAt": "2026-12-10T05:59:00.000Z",
+      "points": 12,
+      "url": "https://canvas.example.edu/courses/104/assignments/9005",
+      "status": {
+        "submitted": false,
+        "graded": false,
+        "late": false,
+        "missing": false,
+        "excused": false,
+        "markedDone": false
+      }
+    },
+    {
+      "id": "assignment-9007",
+      "kind": "assignment",
+      "title": "Final Portfolio",
+      "courseId": 103,
+      "courseName": "ENGL 102: Writing & Argument",
+      "dueAt": "2026-12-10T23:00:00.000Z",
+      "points": 150,
+      "url": "https://canvas.example.edu/courses/103/assignments/9007",
+      "status": {
+        "submitted": false,
+        "graded": false,
+        "late": false,
+        "missing": false,
+        "excused": false,
+        "markedDone": false
+      }
+    },
+    {
+      "id": "discussion_topic-9008",
+      "kind": "discussion",
+      "title": "Final exam review: post one question",
+      "courseId": 102,
+      "courseName": "CHEM 110: General Chemistry",
+      "dueAt": "2026-12-12T05:59:00.000Z",
+      "points": 5,
+      "url": "https://canvas.example.edu/courses/102/discussion_topics/9008",
+      "status": {
+        "submitted": false,
+        "graded": false,
+        "late": false,
+        "missing": false,
+        "excused": false,
+        "markedDone": false
+      }
+    },
+    {
+      "id": "assignment-9009",
+      "kind": "assignment",
+      "title": "Lab Report 8: Enzyme Kinetics",
+      "courseId": 101,
+      "courseName": "BIO 201: Cell Biology",
+      "dueAt": "2026-12-13T05:59:00.000Z",
+      "points": 40,
+      "url": "https://canvas.example.edu/courses/101/assignments/9009",
+      "status": {
+        "submitted": false,
+        "graded": false,
+        "late": false,
+        "missing": false,
+        "excused": false,
+        "markedDone": false
+      }
+    },
+    {
+      "id": "calendar_event-9010",
+      "kind": "event",
+      "title": "Advising appointment",
+      "courseId": 105,
+      "courseName": "UNIV 100: First-Year Seminar",
+      "dueAt": "2026-12-13T20:00:00.000Z",
+      "points": null,
+      "url": "https://canvas.example.edu/calendar?event_id=9010",
+      "status": {
+        "submitted": false,
+        "graded": false,
+        "late": false,
+        "missing": false,
+        "excused": false,
+        "markedDone": false
+      }
+    },
+    {
+      "id": "assignment-9011",
+      "kind": "assignment",
+      "title": "Final Exam",
+      "courseId": 104,
+      "courseName": "MATH 241: Calculus III",
+      "dueAt": "2026-12-16T16:30:00.000Z",
+      "points": 200,
+      "url": "https://canvas.example.edu/courses/104/assignments/9011",
+      "status": {
+        "submitted": false,
+        "graded": false,
+        "late": false,
+        "missing": false,
+        "excused": false,
+        "markedDone": false
+      }
+    },
+    {
+      "id": "quiz-9012",
+      "kind": "quiz",
+      "title": "Final Exam",
+      "courseId": 101,
+      "courseName": "BIO 201: Cell Biology",
+      "dueAt": "2026-12-18T19:00:00.000Z",
+      "points": 150,
+      "url": "https://canvas.example.edu/courses/101/quizzes/9012",
+      "status": {
+        "submitted": false,
+        "graded": false,
+        "late": false,
+        "missing": false,
+        "excused": false,
+        "markedDone": false
+      }
+    }
+  ],
+  "missing": [
+    {
+      "id": 7001,
+      "title": "Lab 9 Pre-lab",
+      "courseId": 102,
+      "courseName": "CHEM 110: General Chemistry",
+      "dueAt": "2026-12-04T14:00:00.000Z",
+      "points": 10,
+      "url": "https://canvas.example.edu/courses/102/assignments/7001"
+    },
+    {
+      "id": 7002,
+      "title": "Quiz 7: Cell Signaling",
+      "courseId": 101,
+      "courseName": "BIO 201: Cell Biology",
+      "dueAt": "2026-11-28T05:59:00.000Z",
+      "points": 20,
+      "url": "https://canvas.example.edu/courses/101/assignments/7002"
+    }
+  ],
+  "announcements": [
+    {
+      "id": 8001,
+      "title": "Final exam review session Thursday",
+      "courseId": 101,
+      "courseName": "BIO 201: Cell Biology",
+      "postedAt": "2026-12-06T21:20:00.000Z",
+      "author": "Prof. Rivera",
+      "snippet": "We’ll meet in Room 214 from 6–8pm. Bring questions on chapters 9–12; I'll go through last year's exam.",
+      "url": "https://canvas.example.edu/courses/101/discussion_topics/8001"
+    },
+    {
+      "id": 8002,
+      "title": "Lab 10 is cancelled",
+      "courseId": 102,
+      "courseName": "CHEM 110: General Chemistry",
+      "postedAt": "2026-12-04T15:05:00.000Z",
+      "author": "Dr. Okafor",
+      "snippet": "Lab 10 will not meet this week. Your lab grade will be averaged over the remaining labs.",
+      "url": "https://canvas.example.edu/courses/102/discussion_topics/8002"
+    },
+    {
+      "id": 8003,
+      "title": "Portfolio rubric posted",
+      "courseId": 103,
+      "courseName": "ENGL 102: Writing & Argument",
+      "postedAt": "2026-12-02T17:00:00.000Z",
+      "author": "Ms. Chen",
+      "snippet": "The rubric for the Final Portfolio is now under Files > Rubrics.",
+      "url": "https://canvas.example.edu/courses/103/discussion_topics/8003"
+    }
+  ],
+  "warnings": []
+}
