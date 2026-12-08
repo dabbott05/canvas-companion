@@ -5,6 +5,7 @@
   "description": "A desktop companion for Canvas LMS with Claude built in",
   "main": "./out/main/index.js",
   "scripts": {
+    "postinstall": "install-electron",
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "start": "electron-vite preview",
