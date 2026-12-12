@@ -110,6 +110,8 @@ struct StatTile: View {
     let value: Int
     let label: String
     var tone: Tone? = nil
+    /// Three across an iPhone: less padding, so "announcements" fits on one line.
+    var compact = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -120,8 +122,10 @@ struct StatTile: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(2, reservesSpace: false)
+                // Shrink a little on the smallest phones rather than split a word across lines.
+                .minimumScaleFactor(0.8)
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, compact ? 10 : 14)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .cardBackground(cornerRadius: 10)

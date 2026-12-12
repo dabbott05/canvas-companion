@@ -62,6 +62,7 @@ final class AppModel {
 
     /// Loads the dashboard again. If that fails, an older dashboard stays on screen with
     /// an error, except when Canvas rejects the token: then it's back to the connect screen.
+    /// A cancelled refresh changes nothing on screen.
     func refresh() async {
         guard !isRefreshing else { return }
         isRefreshing = true
@@ -76,7 +77,9 @@ final class AppModel {
             refreshError = nil
             phase = .dashboard
         } catch {
-            if error.isUnauthorized {
+            if error.isCancelled, dashboard != nil {
+                return
+            } else if error.isUnauthorized {
                 phase = .setup(message: error.message)
             } else if dashboard != nil {
                 refreshError = error.message
@@ -103,10 +106,6 @@ final class AppModel {
         phase = .loading
         await refresh()
         return nil
-    }
-
-    func showSetup() {
-        phase = .setup(message: nil)
     }
 
     /// Forgets the token and anything loaded with it.

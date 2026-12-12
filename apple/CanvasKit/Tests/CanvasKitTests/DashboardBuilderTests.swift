@@ -339,6 +339,40 @@ struct DashboardBuilderTests {
         ])
     }
 
+    @Test("A cancelled request stops the dashboard instead of leaving its section empty")
+    func cancelledRequest() async throws {
+        let canvas = FakeCanvas { request in
+            request.url!.path() == "/api/v1/planner/items"
+                ? .init(failure: URLError(.cancelled))
+                : DashboardFixture().reply(request)
+        }
+        let error = await #expect(throws: CanvasError.self) {
+            try await canvas.client().dashboard(options: .init(now: fixtureNow, calendar: chicago))
+        }
+        #expect(error?.isCancelled == true)
+    }
+
+    @Test("Cancelled after the courses load: stops, even when a section then fails for another reason")
+    func cancelledPartway() async throws {
+        let refresh = TaskHandle()
+        let canvas = FakeCanvas { request in
+            guard request.url!.path() == "/api/v1/planner/items" else { return DashboardFixture().reply(request) }
+            // Like SwiftUI cancelling a pull to refresh: the courses are in, the other sections aren't.
+            refresh.cancel()
+            return .init(status: 500, body: #"{"errors":[{"message":"Internal error"}]}"#)
+        }
+        let client = try canvas.client()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        let task = Task {
+            for await _ in gate {}
+            return try await client.dashboard(options: .init(now: fixtureNow, calendar: chicago))
+        }
+        refresh.set(task)
+        open.finish()
+        let result = await task.result
+        #expect(throws: CanvasError.cancelled) { try result.get() }
+    }
+
     @Test("Your profile and course list must load", arguments: ["/api/v1/users/self", "/api/v1/courses"])
     func requiredSections(path: String) async throws {
         let canvas = FakeCanvas { request in
@@ -380,9 +414,9 @@ struct DashboardBuilderTests {
     }
 
     @Test("Runs at most `limit` at once and keeps the order")
-    func limitedConcurrency() async {
+    func limitedConcurrency() async throws {
         let running = RunningCount()
-        let results = await mapLimit(Array(1...10), limit: 3) { number in
+        let results = try await mapLimit(Array(1...10), limit: 3) { number in
             running.start()
             try? await Task.sleep(for: .milliseconds(5))
             running.finish()
@@ -391,6 +425,13 @@ struct DashboardBuilderTests {
         #expect(results == Array(stride(from: 10, through: 100, by: 10)))
         #expect(running.most <= 3)
     }
+}
+
+/// A task that a fake Canvas reply can cancel, set once the task exists.
+final class TaskHandle: Sendable {
+    private let task = Mutex<Task<DashboardData, any Error>?>(nil)
+    func set(_ task: Task<DashboardData, any Error>) { self.task.withLock { $0 = task } }
+    func cancel() { task.withLock { $0?.cancel() } }
 }
 
 /// How many tasks are running now, and the most there have been at once.

@@ -5,7 +5,8 @@ import SwiftUI
 struct SetupView: View {
     @Environment(AppModel.self) private var model
     let message: String?
-    /// Set when the form is opened as settings over the dashboard: adds Cancel, and closes after connecting.
+    /// Set when the form is opened as settings over another screen: adds Cancel, and closes
+    /// after connecting or disconnecting.
     var onClose: (() -> Void)? = nil
 
     @State private var address = ""
@@ -116,6 +117,20 @@ struct SetupView: View {
             onClose?()
         }
         busy = false
+    }
+}
+
+/// The connect form as a sheet over another screen, with a way back.
+struct SettingsSheet: View {
+    @Binding var isPresented: Bool
+
+    var body: some View {
+        NavigationStack {
+            SetupView(message: nil, onClose: { isPresented = false })
+        }
+        #if os(macOS)
+        .frame(minWidth: 460, minHeight: 560)
+        #endif
     }
 }
 

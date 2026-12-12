@@ -84,8 +84,9 @@ public struct CanvasClient: Sendable {
                 data = body
                 response = http
             } catch let error as URLError where error.code == .cancelled {
-                throw CanvasError("The request was cancelled.")
+                throw .cancelled
             } catch {
+                if error is CancellationError || Task.isCancelled { throw .cancelled }
                 throw CanvasError(
                     "Couldn't reach \(baseURL.absoluteString). Check the address and your internet connection."
                 )
@@ -100,7 +101,7 @@ public struct CanvasClient: Sendable {
                 do {
                     try await sleep(.milliseconds(400 * (1 << attempt)))
                 } catch {
-                    throw CanvasError("The request was cancelled.")
+                    throw .cancelled
                 }
                 attempt += 1
                 continue

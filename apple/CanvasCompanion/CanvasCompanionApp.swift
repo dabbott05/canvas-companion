@@ -18,6 +18,7 @@ struct CanvasCompanionApp: App {
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @State private var showingSettings = false
 
     var body: some View {
         NavigationStack {
@@ -39,9 +40,12 @@ struct RootView: View {
                     Button(model.isRefreshing ? "Trying…" : "Try again") { Task { await model.refresh() } }
                         .buttonStyle(.borderedProminent)
                         .disabled(model.isRefreshing)
-                    Button("Canvas settings") { model.showSetup() }
+                    Button("Canvas settings") { showingSettings = true }
                 }
             }
+        }
+        .sheet(isPresented: $showingSettings) {
+            SettingsSheet(isPresented: $showingSettings)
         }
     }
 }

@@ -23,7 +23,9 @@ struct DashboardView: View {
         }
         .background(Palette.page)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .refreshable { await model.refresh() }
+        // In its own task, because SwiftUI can cancel the pull's own task partway through.
+        // On iPhone that cut every pull to refresh short.
+        .refreshable { await Task { await model.refresh() }.value }
         .navigationTitle("Hi, \(data.userName)")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -37,12 +39,7 @@ struct DashboardView: View {
             }
         }
         .sheet(isPresented: $showingSettings) {
-            NavigationStack {
-                SetupView(message: nil, onClose: { showingSettings = false })
-            }
-            #if os(macOS)
-            .frame(minWidth: 460, minHeight: 560)
-            #endif
+            SettingsSheet(isPresented: $showingSettings)
         }
     }
 
@@ -107,10 +104,10 @@ struct DashboardView: View {
 
     @ViewBuilder
     private func stats(_ view: FilteredDashboard, colors: CoursePalette) -> some View {
-        let tiles = HStack(spacing: 12) {
-            StatTile(value: view.dueThisWeek, label: "due in the next 7 days", tone: view.dueThisWeek > 0 ? .accent : nil)
-            StatTile(value: view.missing.count, label: "missing", tone: view.missing.isEmpty ? nil : .danger)
-            StatTile(value: view.announcements.count, label: "announcements, last 2 weeks")
+        let tiles = HStack(spacing: isWide ? 12 : 8) {
+            StatTile(value: view.dueThisWeek, label: "due in the next 7 days", tone: view.dueThisWeek > 0 ? .accent : nil, compact: !isWide)
+            StatTile(value: view.missing.count, label: "missing", tone: view.missing.isEmpty ? nil : .danger, compact: !isWide)
+            StatTile(value: view.announcements.count, label: "announcements, last 2 weeks", compact: !isWide)
         }
         .fixedSize(horizontal: false, vertical: true) // the same height, even when a label wraps
         if let course = view.selectedCourse {

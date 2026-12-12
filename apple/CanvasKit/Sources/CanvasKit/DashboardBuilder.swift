@@ -24,11 +24,15 @@ public struct DashboardOptions: Sendable {
 extension CanvasClient {
     /// Everything the dashboard shows. Your profile and course list must load; each other
     /// section falls back to empty with a warning, so one failure doesn't hide the rest.
+    /// If the task is cancelled, it throws `CanvasError.cancelled` instead of returning a
+    /// half-loaded dashboard.
     public func dashboard(options: DashboardOptions = .init()) async throws(CanvasError) -> DashboardData {
         do {
             return try await DashboardBuilder(client: self, options: options).build()
         } catch let error as CanvasError {
             throw error
+        } catch is CancellationError {
+            throw .cancelled
         } catch {
             throw CanvasError("The dashboard couldn't be loaded: \(error.localizedDescription)")
         }
@@ -96,16 +100,16 @@ struct DashboardBuilder: Sendable {
                 ])
             }
         async let fetchedGroups = mapLimit(courses, limit: 4) { course in
-            await soft("Grade categories for \(courseNames[course.id] ?? "a course")", [RawGroup]()) {
+            try await soft("Grade categories for \(courseNames[course.id] ?? "a course")", [RawGroup]()) {
                 try await client.getAll("/api/v1/courses/\(course.id)/assignment_groups")
             }
         }
 
-        let (colors, colorsWarning) = await fetchedColors
-        let (planner, plannerWarning) = await fetchedPlanner
-        let (rawMissing, missingWarning) = await fetchedMissing
-        let (rawAnnouncements, announcementsWarning) = await fetchedAnnouncements
-        let groupResults = await fetchedGroups
+        let (colors, colorsWarning) = try await fetchedColors
+        let (planner, plannerWarning) = try await fetchedPlanner
+        let (rawMissing, missingWarning) = try await fetchedMissing
+        let (rawAnnouncements, announcementsWarning) = try await fetchedAnnouncements
+        let groupResults = try await fetchedGroups
         let groupWarnings = groupResults.compactMap { $0.1 }
         let warnings = [colorsWarning, plannerWarning, missingWarning, announcementsWarning].compactMap { $0 } + groupWarnings
 
@@ -231,17 +235,21 @@ struct DashboardBuilder: Sendable {
     }
 
     /// Runs an optional section. On failure it returns the fallback and a warning to show.
+    /// Being cancelled isn't a failure: that's passed on, so a cancelled refresh can't replace
+    /// a good dashboard with empty sections.
     private func soft<T: Sendable>(
         _ label: String,
         _ fallback: T,
         _ work: @Sendable () async throws -> T
-    ) async -> (T, String?) {
+    ) async throws(CanvasError) -> (T, String?) {
         do {
             return (try await work(), nil)
-        } catch let error as CanvasError {
-            return (fallback, "\(label): \(error.message)")
         } catch {
-            return (fallback, "\(label): \(error.localizedDescription)")
+            if Task.isCancelled || error is CancellationError || (error as? CanvasError)?.isCancelled == true {
+                throw .cancelled
+            }
+            let message = (error as? CanvasError)?.message ?? error.localizedDescription
+            return (fallback, "\(label): \(message)")
         }
     }
 
@@ -273,22 +281,23 @@ func classifySyllabus(_ html: String?) -> SyllabusKind {
 }
 
 /// Like mapping every item concurrently, but with at most `limit` running at once. Keeps the order.
+/// If one throws, the rest are cancelled and the error is passed on.
 func mapLimit<T: Sendable, R: Sendable>(
     _ items: [T],
     limit: Int,
-    _ transform: @escaping @Sendable (T) async -> R
-) async -> [R] {
-    await withTaskGroup(of: (Int, R).self) { group in
+    _ transform: @escaping @Sendable (T) async throws -> R
+) async throws -> [R] {
+    try await withThrowingTaskGroup(of: (Int, R).self) { group in
         var results = [R?](repeating: nil, count: items.count)
         var next = 0
         func startNext() {
             guard next < items.count else { return }
             let index = next
             next += 1
-            group.addTask { (index, await transform(items[index])) }
+            group.addTask { (index, try await transform(items[index])) }
         }
         for _ in 0..<min(limit, items.count) { startNext() }
-        while let (index, result) = await group.next() {
+        while let (index, result) = try await group.next() {
             results[index] = result
             startNext()
         }
