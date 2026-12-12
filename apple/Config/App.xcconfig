@@ -1,0 +1,18 @@
+// Shared build settings for the Canvas Companion app (iPhone, iPad and Mac).
+// Personal signing settings go in Signing.local.xcconfig (git-ignored).
+// Copy Signing.local.xcconfig.example to start.
+
+// Bundle ID is $(CC_BUNDLE_ID_PREFIX).CanvasCompanion. Use a prefix you own, e.g. com.yourname.
+CC_BUNDLE_ID_PREFIX = com.example
+
+// Your Apple Developer Team ID (Xcode → Settings → Accounts). Empty means unsigned:
+// the iOS Simulator and "Sign to Run Locally" on the Mac still work.
+CC_TEAM_ID =
+
+// The Mac build signs ad hoc ("-") until a team is set.
+CC_MAC_SIGN_IDENTITY = -
+
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = 1
+
+#include? "Signing.local.xcconfig"

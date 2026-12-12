@@ -1,0 +1,6 @@
+// Copy this file to Signing.local.xcconfig (git-ignored) and fill it in,
+// then run `xcodegen` again. Never commit certificates or private keys.
+
+CC_BUNDLE_ID_PREFIX = com.yourname
+CC_TEAM_ID = ABCDE12345
+CC_MAC_SIGN_IDENTITY = Apple Development
