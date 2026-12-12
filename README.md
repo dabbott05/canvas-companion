@@ -1,5 +1,8 @@
 # Canvas Companion
 
+[![Electron app](https://github.com/dabbott05/canvas-companion/actions/workflows/electron.yml/badge.svg)](https://github.com/dabbott05/canvas-companion/actions/workflows/electron.yml)
+[![Swift app](https://github.com/dabbott05/canvas-companion/actions/workflows/swift.yml/badge.svg)](https://github.com/dabbott05/canvas-companion/actions/workflows/swift.yml)
+
 A Mac desktop app for Canvas. It shows every course, what's due, what's missing, and recent announcements in one place. Claude chat and a grade calculator come next.
 
 A native SwiftUI version for iPhone, iPad and Mac is being built in [`apple/`](apple/README.md).
