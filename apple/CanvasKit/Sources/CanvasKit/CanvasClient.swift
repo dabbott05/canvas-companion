@@ -134,6 +134,27 @@ public enum CanvasJSON {
         }
         return decoder
     }
+
+    /// Writes the app's own data (DashboardData and friends) in the same shape the TypeScript
+    /// app uses: ISO 8601 dates with milliseconds, like JavaScript's `toISOString()`.
+    public static func encoder() -> JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        encoder.dateEncodingStrategy = .custom { date, encoder in
+            var container = encoder.singleValueContainer()
+            try container.encode(isoMilliseconds(date))
+        }
+        return encoder
+    }
+
+    /// "2026-12-10T21:20:00.795Z". Rounds to the nearest millisecond; Foundation's own
+    /// fractional-seconds format truncates, so .795 could come back as .794.
+    static func isoMilliseconds(_ date: Date) -> String {
+        let total = Int64((date.timeIntervalSince1970 * 1000).rounded())
+        let (seconds, millis) = (total - ((total % 1000) + 1000) % 1000, ((total % 1000) + 1000) % 1000)
+        let whole = Date(timeIntervalSince1970: Double(seconds) / 1000).formatted(.iso8601) // "…:00Z"
+        return "\(whole.dropLast()).\(String(format: "%03lld", millis))Z"
+    }
 }
 
 /// Refuses redirects to another site, so the Authorization header can't follow them there.

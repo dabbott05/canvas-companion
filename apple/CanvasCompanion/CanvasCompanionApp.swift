@@ -11,7 +11,7 @@ struct CanvasCompanionApp: App {
                 .task { await model.start() }
         }
         #if os(macOS)
-        .defaultSize(width: 1100, height: 760)
+        .defaultSize(width: 1180, height: 820)
         #endif
     }
 }
@@ -26,16 +26,19 @@ struct RootView: View {
                 ProgressView("Loading your courses…")
             case .setup(let message):
                 SetupView(message: message)
-            case .connected(let userName, let site):
-                HomeView(userName: userName, site: site)
+            case .dashboard:
+                if let dashboard = model.dashboard {
+                    DashboardView(data: dashboard)
+                }
             case .failed(let message):
                 ContentUnavailableView {
                     Label("Couldn't load your dashboard", systemImage: "wifi.exclamationmark")
                 } description: {
                     Text(message)
                 } actions: {
-                    Button("Try again") { Task { await model.start() } }
+                    Button(model.isRefreshing ? "Trying…" : "Try again") { Task { await model.refresh() } }
                         .buttonStyle(.borderedProminent)
+                        .disabled(model.isRefreshing)
                     Button("Canvas settings") { model.showSetup() }
                 }
             }
