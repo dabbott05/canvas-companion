@@ -142,7 +142,10 @@ export async function buildDashboard(client: CanvasClient, opts: BuildOptions = 
 
   const startOfToday = new Date(now)
   startOfToday.setHours(0, 0, 0, 0)
-  const dueEnd = new Date(startOfToday.getTime() + dueWindowDays * DAY_MS)
+  // Calendar days, not 24-hour steps, so the window still ends at midnight across a
+  // daylight saving change (the same way weekEnd counts the 7 days).
+  const dueEnd = new Date(startOfToday)
+  dueEnd.setDate(dueEnd.getDate() + dueWindowDays)
   const annStart = new Date(now.getTime() - announcementDays * DAY_MS)
   const annEnd = new Date(now.getTime() + DAY_MS)
 
