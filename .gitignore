@@ -2,3 +2,15 @@ node_modules
 out
 dist
 .DS_Store
+
+# Secrets: Canvas tokens and API keys live in .env, which must never be committed.
+.env
+.env.*
+!.env.example
+
+# Apple signing keys, certificates and profiles (for TestFlight, #42)
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+*.provisionprofile
