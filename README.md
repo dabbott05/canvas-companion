@@ -1,5 +1,8 @@
 # Canvas Companion
 
+[![Electron app](https://github.com/dabbott05/canvas-companion/actions/workflows/electron.yml/badge.svg)](https://github.com/dabbott05/canvas-companion/actions/workflows/electron.yml)
+[![Swift app](https://github.com/dabbott05/canvas-companion/actions/workflows/swift.yml/badge.svg)](https://github.com/dabbott05/canvas-companion/actions/workflows/swift.yml)
+
 A Mac desktop app for Canvas. It shows every course, what's due, what's missing, and recent announcements in one place. Claude chat and a grade calculator come next.
 
 A native SwiftUI version for iPhone, iPad and Mac is being built in [`apple/`](apple/README.md).
@@ -24,6 +27,8 @@ On first launch, enter your school's Canvas address and a personal access token 
 | `npm run sample:update` | Runs the same checks, then saves the result as the browser preview's sample data. Run it after changing what the dashboard shows, and commit the updated sample |
 | `npm run mock:canvas` | Starts the fake Canvas server on port 4010 |
 | `npm run web:preview` | Shows the UI in a normal browser with sample data (add `?setup` for the connect screen) |
+
+GitHub runs `typecheck`, `check:mock` and `build` on every pull request and push to `main` ([`electron.yml`](.github/workflows/electron.yml)). It runs the Swift tests and builds when `apple/` changes ([`swift.yml`](.github/workflows/swift.yml)). The checks use the fake Canvas server and stubs only. Keep a real token in `.env`, which git ignores, and don't add it to the repo's GitHub secrets.
 
 To try the desktop app without a real account:
 
