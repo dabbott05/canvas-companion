@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Announcement, CourseSummary, DashboardData, DueItem, ItemKind, MissingItem } from '../../shared/types'
+import { isDueThisWeek, isGradedWork, isOpen } from '../../shared/due'
 import { openLink } from './bridge'
 import {
   assignCourseColors,
@@ -13,13 +14,6 @@ interface Props {
   onRefresh(): void
   onSettings(): void
 }
-
-const DAY_MS = 86_400_000
-
-const isOpen = (item: DueItem) =>
-  !item.status.submitted && !item.status.excused && !item.status.markedDone && !item.status.graded
-
-const isGradedWork = (item: DueItem) => ['assignment', 'quiz', 'discussion'].includes(item.kind)
 
 const SHOW_ALL_KEY = 'showAllCourses'
 
@@ -55,10 +49,8 @@ export function Dashboard({ data, refreshing, refreshError, onRefresh, onSetting
   const filteredCourse = courses.find((c) => c.id === courseFilter) ?? null
   const selectionLabel = data.courseSelection === 'starred' ? 'Starred in Canvas' : 'Current courses'
 
-  const today = new Date(now)
-  today.setHours(0, 0, 0, 0)
-  const weekEnd = today.getTime() + 7 * DAY_MS
-  const dueThisWeek = due.filter((d) => isOpen(d) && isGradedWork(d) && Date.parse(d.dueAt) < weekEnd).length
+  // Same rule as each course card's count, so the cards add up to this number.
+  const dueThisWeek = due.filter((d) => isDueThisWeek(d, now)).length
 
   return (
     <div className="app">

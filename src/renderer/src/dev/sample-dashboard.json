@@ -1,7 +1,7 @@
 {
   "userName": "Sam",
   "baseUrl": "https://canvas.example.edu",
-  "fetchedAt": "2026-12-08T03:48:32.204Z",
+  "fetchedAt": "2026-12-12T02:25:29.795Z",
   "courses": [
     {
       "id": 101,
@@ -117,8 +117,8 @@
         }
       ],
       "syllabus": "none",
-      "dueThisWeek": 2,
-      "missingCount": 0,
+      "dueThisWeek": 1,
+      "missingCount": 1,
       "starred": true,
       "ended": false,
       "shownByDefault": true
@@ -193,7 +193,7 @@
       "weighted": false,
       "groups": [],
       "syllabus": "text",
-      "dueThisWeek": 1,
+      "dueThisWeek": 0,
       "missingCount": 0,
       "starred": false,
       "ended": false,
@@ -208,7 +208,7 @@
       "title": "Reading Response 12",
       "courseId": 103,
       "courseName": "ENGL 102: Writing & Argument",
-      "dueAt": "2026-12-07T15:00:00.000Z",
+      "dueAt": "2026-12-11T15:00:00.000Z",
       "points": 10,
       "url": "https://canvas.example.edu/courses/103/assignments/9001",
       "status": {
@@ -226,7 +226,7 @@
       "title": "Quiz 9: Membrane Transport",
       "courseId": 101,
       "courseName": "BIO 201: Cell Biology",
-      "dueAt": "2026-12-08T05:59:00.000Z",
+      "dueAt": "2026-12-12T05:59:00.000Z",
       "points": 20,
       "url": "https://canvas.example.edu/courses/101/quizzes/9002",
       "status": {
@@ -244,7 +244,7 @@
       "title": "Email TA about the lab 6 regrade",
       "courseId": null,
       "courseName": "Personal",
-      "dueAt": "2026-12-08T18:00:00.000Z",
+      "dueAt": "2026-12-12T18:00:00.000Z",
       "points": null,
       "url": null,
       "status": {
@@ -262,7 +262,7 @@
       "title": "Problem Set 11",
       "courseId": 102,
       "courseName": "CHEM 110: General Chemistry",
-      "dueAt": "2026-12-09T05:59:00.000Z",
+      "dueAt": "2026-12-13T05:59:00.000Z",
       "points": 25,
       "url": "https://canvas.example.edu/courses/102/assignments/9003",
       "status": {
@@ -280,7 +280,7 @@
       "title": "Peer review: Final Portfolio draft",
       "courseId": 103,
       "courseName": "ENGL 102: Writing & Argument",
-      "dueAt": "2026-12-09T23:00:00.000Z",
+      "dueAt": "2026-12-13T23:00:00.000Z",
       "points": null,
       "url": "https://canvas.example.edu/courses/103/assignments/9010/submissions/77",
       "status": {
@@ -298,7 +298,7 @@
       "title": "WebAssign 14.6",
       "courseId": 104,
       "courseName": "MATH 241: Calculus III",
-      "dueAt": "2026-12-10T05:59:00.000Z",
+      "dueAt": "2026-12-14T05:59:00.000Z",
       "points": 12,
       "url": "https://canvas.example.edu/courses/104/assignments/9005",
       "status": {
@@ -316,7 +316,7 @@
       "title": "Final Portfolio",
       "courseId": 103,
       "courseName": "ENGL 102: Writing & Argument",
-      "dueAt": "2026-12-10T23:00:00.000Z",
+      "dueAt": "2026-12-14T23:00:00.000Z",
       "points": 150,
       "url": "https://canvas.example.edu/courses/103/assignments/9007",
       "status": {
@@ -334,7 +334,7 @@
       "title": "Final exam review: post one question",
       "courseId": 102,
       "courseName": "CHEM 110: General Chemistry",
-      "dueAt": "2026-12-12T05:59:00.000Z",
+      "dueAt": "2026-12-16T05:59:00.000Z",
       "points": 5,
       "url": "https://canvas.example.edu/courses/102/discussion_topics/9008",
       "status": {
@@ -352,7 +352,7 @@
       "title": "Lab Report 8: Enzyme Kinetics",
       "courseId": 101,
       "courseName": "BIO 201: Cell Biology",
-      "dueAt": "2026-12-13T05:59:00.000Z",
+      "dueAt": "2026-12-17T05:59:00.000Z",
       "points": 40,
       "url": "https://canvas.example.edu/courses/101/assignments/9009",
       "status": {
@@ -370,7 +370,7 @@
       "title": "Advising appointment",
       "courseId": 105,
       "courseName": "UNIV 100: First-Year Seminar",
-      "dueAt": "2026-12-13T20:00:00.000Z",
+      "dueAt": "2026-12-17T20:00:00.000Z",
       "points": null,
       "url": "https://canvas.example.edu/calendar?event_id=9010",
       "status": {
@@ -388,7 +388,7 @@
       "title": "Final Exam",
       "courseId": 104,
       "courseName": "MATH 241: Calculus III",
-      "dueAt": "2026-12-16T16:30:00.000Z",
+      "dueAt": "2026-12-20T16:30:00.000Z",
       "points": 200,
       "url": "https://canvas.example.edu/courses/104/assignments/9011",
       "status": {
@@ -406,7 +406,7 @@
       "title": "Final Exam",
       "courseId": 101,
       "courseName": "BIO 201: Cell Biology",
-      "dueAt": "2026-12-18T19:00:00.000Z",
+      "dueAt": "2026-12-22T19:00:00.000Z",
       "points": 150,
       "url": "https://canvas.example.edu/courses/101/quizzes/9012",
       "status": {
@@ -425,7 +425,7 @@
       "title": "Lab 9 Pre-lab",
       "courseId": 102,
       "courseName": "CHEM 110: General Chemistry",
-      "dueAt": "2026-12-04T14:00:00.000Z",
+      "dueAt": "2026-12-08T14:00:00.000Z",
       "points": 10,
       "url": "https://canvas.example.edu/courses/102/assignments/7001"
     },
@@ -434,9 +434,18 @@
       "title": "Quiz 7: Cell Signaling",
       "courseId": 101,
       "courseName": "BIO 201: Cell Biology",
-      "dueAt": "2026-11-28T05:59:00.000Z",
+      "dueAt": "2026-12-02T05:59:00.000Z",
       "points": 20,
       "url": "https://canvas.example.edu/courses/101/assignments/7002"
+    },
+    {
+      "id": 7005,
+      "title": "Reading journal",
+      "courseId": 103,
+      "courseName": "ENGL 102: Writing & Argument",
+      "dueAt": null,
+      "points": 15,
+      "url": "https://canvas.example.edu/courses/103/assignments/7005"
     }
   ],
   "announcements": [
@@ -445,7 +454,7 @@
       "title": "Final exam review session Thursday",
       "courseId": 101,
       "courseName": "BIO 201: Cell Biology",
-      "postedAt": "2026-12-06T21:20:00.000Z",
+      "postedAt": "2026-12-10T21:20:00.000Z",
       "author": "Prof. Rivera",
       "snippet": "We’ll meet in Room 214 from 6–8pm. Bring questions on chapters 9–12; I'll go through last year's exam.",
       "url": "https://canvas.example.edu/courses/101/discussion_topics/8001"
@@ -455,7 +464,7 @@
       "title": "Lab 10 is cancelled",
       "courseId": 102,
       "courseName": "CHEM 110: General Chemistry",
-      "postedAt": "2026-12-04T15:05:00.000Z",
+      "postedAt": "2026-12-08T15:05:00.000Z",
       "author": "Dr. Okafor",
       "snippet": "Lab 10 will not meet this week. Your lab grade will be averaged over the remaining labs.",
       "url": "https://canvas.example.edu/courses/102/discussion_topics/8002"
@@ -465,7 +474,7 @@
       "title": "Portfolio rubric posted",
       "courseId": 103,
       "courseName": "ENGL 102: Writing & Argument",
-      "postedAt": "2026-12-02T17:00:00.000Z",
+      "postedAt": "2026-12-06T17:00:00.000Z",
       "author": "Ms. Chen",
       "snippet": "The rubric for the Final Portfolio is now under Files > Rubrics.",
       "url": "https://canvas.example.edu/courses/103/discussion_topics/8003"

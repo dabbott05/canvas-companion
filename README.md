@@ -21,6 +21,7 @@ On first launch, enter your school's Canvas address and a personal access token 
 | `npm run build` | Builds the app into `out/` |
 | `npm run typecheck` | TypeScript checks for all of the code |
 | `npm run check:mock` | Runs the Canvas client against a fake Canvas server and checks the results |
+| `npm run sample:update` | Runs the same checks, then saves the result as the browser preview's sample data. Run it after changing what the dashboard shows, and commit the updated sample |
 | `npm run mock:canvas` | Starts the fake Canvas server on port 4010 |
 | `npm run web:preview` | Shows the UI in a normal browser with sample data (add `?setup` for the connect screen) |
 
