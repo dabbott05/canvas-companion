@@ -1,7 +1,10 @@
 import Foundation
 
 // The dashboard's data, ported from src/shared/types.ts. These are the app's own shapes,
-// not raw Canvas responses: the dashboard builder (next step) fills them in from Canvas.
+// not raw Canvas responses: the dashboard builder fills them in from Canvas.
+//
+// The JSON keys match the TypeScript types exactly (`courseId`, `baseUrl`), so both apps read
+// the same JSON, including the shared sample in src/renderer/src/dev/sample-dashboard.json.
 
 /// The signed-in Canvas user (`GET /api/v1/users/self`).
 public struct CanvasUser: Codable, Sendable, Hashable, Identifiable {
@@ -94,6 +97,11 @@ public struct DueItem: Codable, Sendable, Hashable, Identifiable {
     public var points: Double?
     public var url: URL?
     public var status: ItemStatus
+
+    enum CodingKeys: String, CodingKey {
+        case id, kind, title, courseName, dueAt, points, url, status
+        case courseID = "courseId"
+    }
 }
 
 public struct MissingItem: Codable, Sendable, Hashable, Identifiable {
@@ -104,6 +112,11 @@ public struct MissingItem: Codable, Sendable, Hashable, Identifiable {
     public var dueAt: Date?
     public var points: Double?
     public var url: URL
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, courseName, dueAt, points, url
+        case courseID = "courseId"
+    }
 }
 
 public struct Announcement: Codable, Sendable, Hashable, Identifiable {
@@ -115,6 +128,11 @@ public struct Announcement: Codable, Sendable, Hashable, Identifiable {
     public var author: String?
     public var snippet: String
     public var url: URL
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, courseName, postedAt, author, snippet, url
+        case courseID = "courseId"
+    }
 }
 
 public struct DashboardData: Codable, Sendable, Hashable {
@@ -128,4 +146,9 @@ public struct DashboardData: Codable, Sendable, Hashable {
     public var announcements: [Announcement]
     /// Parts of the dashboard that failed to load; the rest still shows.
     public var warnings: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case userName, fetchedAt, courses, courseSelection, due, missing, announcements, warnings
+        case baseURL = "baseUrl"
+    }
 }

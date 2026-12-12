@@ -1,6 +1,6 @@
 # Canvas Companion for iPhone, iPad and Mac
 
-The native SwiftUI version of Canvas Companion (see #24). One app target builds for iOS 26+ and macOS 26+. The Electron app in the repo root keeps working until this one catches up.
+The native SwiftUI version of Canvas Companion (see #24). One app target builds for iOS 26+ and macOS 26+. It has the same dashboard as the Electron app in the repo root: your courses with grades and category weights, what's due in the next two weeks, missing work, and recent announcements. Wide windows (iPad, Mac) get a course grid and two columns; on iPhone it's one column, with the courses in a row you swipe through.
 
 ## Run it
 
@@ -44,14 +44,37 @@ cd apple/CanvasKit && swift test
 
 They also run from Xcode (⌘U on the CanvasCompanion scheme). They use a stubbed network, so no server is needed.
 
+Some tests read `src/renderer/src/dev/sample-dashboard.json`, the dashboard the TypeScript app writes with `npm run sample:update`. They check that both apps use the same JSON shape and count "due this week" the same way. The SwiftUI previews show that sample too, so rerun `npm run sample:update` after changing what the dashboard shows.
+
 ## How it's put together
 
 - `CanvasKit/`: a Swift package with no UI. It's shared by the app now, and later by widgets and other extensions.
   - `CanvasClient.swift`: the Canvas API client. It handles pagination, rate-limit retries and readable errors. The token never leaves your Canvas site: pagination links and redirects to other sites are refused.
   - `CanvasURL.swift`: turns what you type into a Canvas address, builds request URLs, and reads Link headers.
   - `CredentialStore.swift`: Keychain storage for the address and token, plus an in-memory version for tests and previews.
-  - `Models.swift`: the dashboard's data types, ported from `src/shared/types.ts`.
-- `CanvasCompanion/`: the SwiftUI app. For now it has a connect screen and a placeholder home screen.
+  - `Models.swift`: the dashboard's data types, with the same JSON shape as `src/shared/types.ts`.
+  - `DashboardBuilder.swift`: fetches courses, grades, weights, planner items, missing work and announcements, and shapes them into the dashboard. A section that fails shows a warning instead of hiding everything. `RawCanvas.swift` has the Canvas response types it reads.
+  - `DueRules.swift`: what counts as "due this week", and the status badge next to each item. The course cards and the top stat both use it, so they always agree.
+  - `DashboardFilter.swift`: which courses and items show, for "Show all" and for picking a course.
+  - `CourseColors.swift`, `HTMLText.swift`: course colors, and turning Canvas HTML into plain text.
+- `CanvasCompanion/`: the SwiftUI app.
+  - `AppModel.swift`: what's on screen (loading, connect, dashboard, error), plus refresh, connect and disconnect.
+  - `DashboardView.swift`, `CourseCard.swift`, `DashboardLists.swift`, `DashboardStyle.swift`: the dashboard screen.
+  - `SetupView.swift`: the connect screen. Settings on the dashboard opens it too, with Cancel and Disconnect.
 - `project.yml`, `Config/`: the XcodeGen spec and build settings.
 
-Ported from the Electron app: `src/main/canvas.ts` → `CanvasClient.swift` and `CanvasURL.swift`; `src/shared/types.ts` → `Models.swift`; `src/renderer/src/Setup.tsx` → `SetupView.swift`. Next is `src/main/dashboard.ts` and the dashboard screens.
+Ported from the Electron app:
+
+| Electron | Swift |
+|---|---|
+| `src/main/canvas.ts` | `CanvasClient.swift`, `CanvasURL.swift` |
+| `src/main/dashboard.ts` | `DashboardBuilder.swift`, `RawCanvas.swift` |
+| `src/main/html.ts` | `HTMLText.swift` |
+| `src/shared/types.ts` | `Models.swift` |
+| `src/shared/due.ts`, status chips in `Dashboard.tsx` | `DueRules.swift` |
+| `src/renderer/src/App.tsx` | `AppModel.swift`, `CanvasCompanionApp.swift` |
+| `src/renderer/src/Dashboard.tsx` | `DashboardView.swift`, `CourseCard.swift`, `DashboardLists.swift`, `DashboardFilter.swift` |
+| `src/renderer/src/format.ts` | `CourseColors.swift`, `Format` in `DashboardStyle.swift` |
+| `src/renderer/src/Setup.tsx` | `SetupView.swift` |
+
+A change to the dashboard's rules should go into both apps until the Electron app is retired.

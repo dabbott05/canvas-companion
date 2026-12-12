@@ -2,7 +2,7 @@
 
 A Mac desktop app for Canvas. It shows every course, what's due, what's missing, and recent announcements in one place. Claude chat and a grade calculator come next.
 
-A native SwiftUI version for iPhone, iPad and Mac is being built in [`apple/`](apple/README.md).
+A native SwiftUI version for iPhone, iPad and Mac is in [`apple/`](apple/README.md). It has the same dashboard, and new features will be built there.
 
 ## Run it
 
@@ -21,7 +21,7 @@ On first launch, enter your school's Canvas address and a personal access token 
 | `npm run build` | Builds the app into `out/` |
 | `npm run typecheck` | TypeScript checks for all of the code |
 | `npm run check:mock` | Runs the Canvas client against a fake Canvas server and checks the results |
-| `npm run sample:update` | Runs the same checks, then saves the result as the browser preview's sample data. Run it after changing what the dashboard shows, and commit the updated sample |
+| `npm run sample:update` | Runs the same checks, then saves the result as the sample data for the browser preview, the Swift tests and the SwiftUI previews. Run it after changing what the dashboard shows, and commit the updated sample |
 | `npm run mock:canvas` | Starts the fake Canvas server on port 4010 |
 | `npm run web:preview` | Shows the UI in a normal browser with sample data (add `?setup` for the connect screen) |
 

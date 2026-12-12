@@ -84,8 +84,9 @@ public struct CanvasClient: Sendable {
                 data = body
                 response = http
             } catch let error as URLError where error.code == .cancelled {
-                throw CanvasError("The request was cancelled.")
+                throw .cancelled
             } catch {
+                if error is CancellationError || Task.isCancelled { throw .cancelled }
                 throw CanvasError(
                     "Couldn't reach \(baseURL.absoluteString). Check the address and your internet connection."
                 )
@@ -100,7 +101,7 @@ public struct CanvasClient: Sendable {
                 do {
                     try await sleep(.milliseconds(400 * (1 << attempt)))
                 } catch {
-                    throw CanvasError("The request was cancelled.")
+                    throw .cancelled
                 }
                 attempt += 1
                 continue
@@ -133,6 +134,27 @@ public enum CanvasJSON {
             throw DecodingError.dataCorruptedError(in: container, debugDescription: "Not an ISO 8601 date: \(text)")
         }
         return decoder
+    }
+
+    /// Writes the app's own data (DashboardData and friends) in the same shape the TypeScript
+    /// app uses: ISO 8601 dates with milliseconds, like JavaScript's `toISOString()`.
+    public static func encoder() -> JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        encoder.dateEncodingStrategy = .custom { date, encoder in
+            var container = encoder.singleValueContainer()
+            try container.encode(isoMilliseconds(date))
+        }
+        return encoder
+    }
+
+    /// "2026-12-10T21:20:00.795Z". Rounds to the nearest millisecond; Foundation's own
+    /// fractional-seconds format truncates, so .795 could come back as .794.
+    static func isoMilliseconds(_ date: Date) -> String {
+        let total = Int64((date.timeIntervalSince1970 * 1000).rounded())
+        let (seconds, millis) = (total - ((total % 1000) + 1000) % 1000, ((total % 1000) + 1000) % 1000)
+        let whole = Date(timeIntervalSince1970: Double(seconds) / 1000).formatted(.iso8601) // "…:00Z"
+        return "\(whole.dropLast()).\(String(format: "%03lld", millis))Z"
     }
 }
 
