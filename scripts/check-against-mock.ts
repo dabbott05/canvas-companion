@@ -1,15 +1,23 @@
 // Runs the real Canvas client and dashboard builder against the mock Canvas server
-// and checks the results. Also writes the sample data the browser preview uses.
+// and checks the results.
 //   npm run check:mock
+// With --write-sample (npm run sample:update) it also saves the result, once every check
+// has passed, as the sample data the browser preview uses.
 
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { isDueThisWeek } from '../src/shared/due'
+import type { DashboardData } from '../src/shared/types'
 import { CanvasClient, CanvasError, normalizeBaseUrl } from '../src/main/canvas'
-import { buildDashboard } from '../src/main/dashboard'
+import { buildDashboard, newestFirst } from '../src/main/dashboard'
 import { MOCK_TOKEN, startMockCanvas } from './mock-canvas-server'
 
+const SAMPLE_PATH = join(__dirname, '../src/renderer/src/dev/sample-dashboard.json')
+
 async function main() {
+  const writeSample = process.argv.includes('--write-sample')
+
   // Address handling
   assert.equal(normalizeBaseUrl('school.instructure.com'), 'https://school.instructure.com')
   assert.equal(normalizeBaseUrl(' https://school.instructure.com/courses/12 '), 'https://school.instructure.com')
@@ -17,6 +25,21 @@ async function main() {
   assert.throws(() => normalizeBaseUrl('http://school.instructure.com'), /https/)
   assert.throws(() => normalizeBaseUrl(''), CanvasError)
 
+  // Sorting by date: newest first, then anything without a usable date, in its original order.
+  assert.deepEqual(
+    [
+      { id: 'a', date: null },
+      { id: 'b', date: '2026-01-01T00:00:00Z' },
+      { id: 'c', date: 'not a date' },
+      { id: 'd', date: '2026-03-01T00:00:00Z' },
+      { id: 'e', date: null }
+    ]
+      .sort(newestFirst((x) => x.date))
+      .map((x) => x.id),
+    ['d', 'b', 'a', 'c', 'e']
+  )
+
+  let sample: DashboardData
   const { server, baseUrl, requests } = await startMockCanvas(0)
   try {
     // A wrong token gives a clear 401 error.
@@ -87,12 +110,35 @@ async function main() {
     assert.equal(quiz.url, `${baseUrl}/courses/101/quizzes/9002`)
     assert.equal(data.due.find((d) => d.kind === 'peer_review')?.courseId, 103)
 
-    // Missing: skips the one marked done and the one from an old course.
+    // Due this week counts open graded work only: ENGL's peer review and UNIV's advising
+    // appointment are in the week but aren't counted. The course cards add up to the top stat.
+    assert.deepEqual(
+      data.courses.map((c) => [c.id, c.dueThisWeek]),
+      [
+        [101, 2],
+        [102, 1],
+        [103, 1],
+        [104, 1],
+        [107, 0],
+        [105, 0]
+      ]
+    )
+    const topStat = data.due.filter((d) => isDueThisWeek(d, new Date(data.fetchedAt))).length
+    assert.equal(
+      data.courses.reduce((sum, c) => sum + c.dueThisWeek, 0),
+      topStat,
+      'course cards add up to the top stat'
+    )
+
+    // Missing: skips the one marked done and the one from an old course. The one with no
+    // due date goes last, even though the mock lists it first.
     assert.deepEqual(
       data.missing.map((m) => m.title),
-      ['Lab 9 Pre-lab', 'Quiz 7: Cell Signaling']
+      ['Lab 9 Pre-lab', 'Quiz 7: Cell Signaling', 'Reading journal']
     )
+    assert.equal(data.missing[2].dueAt, null)
     assert.equal(course(102).missingCount, 1)
+    assert.equal(course(103).missingCount, 1)
 
     // Announcements: last 14 days only, newest first, HTML turned into text.
     assert.deepEqual(
@@ -106,13 +152,8 @@ async function main() {
     assert.equal(data.announcements[1].author, 'Dr. Okafor')
     assert.equal(data.announcements[2].snippet, 'The rubric for the Final Portfolio is now under Files > Rubrics.')
 
-    // Save a copy for the browser preview, pointed at a believable Canvas address.
-    const sample = JSON.parse(
-      JSON.stringify(data).replaceAll(baseUrl, 'https://canvas.example.edu')
-    ) as typeof data
-    const out = join(__dirname, '../src/renderer/src/dev/sample-dashboard.json')
-    mkdirSync(dirname(out), { recursive: true })
-    writeFileSync(out, `${JSON.stringify(sample, null, 2)}\n`)
+    // The preview's copy points at a believable Canvas address instead of the mock's.
+    sample = JSON.parse(JSON.stringify(data).replaceAll(baseUrl, 'https://canvas.example.edu')) as DashboardData
 
     console.log(`All checks passed (${requests.length} requests to the mock).`)
     console.log(
@@ -134,6 +175,31 @@ async function main() {
     console.log('Nothing-starred fallback checks passed.')
   } finally {
     unstarred.server.close()
+  }
+
+  // "Coming up" ends at midnight 14 calendar days out, even when the clocks go back in between
+  // (US daylight saving time ends on November 1, 2026). Run in Chicago time so this means the
+  // same thing on any machine.
+  const savedTZ = process.env.TZ
+  process.env.TZ = 'America/Chicago'
+  const dst = await startMockCanvas(0)
+  try {
+    await buildDashboard(new CanvasClient(dst.baseUrl, MOCK_TOKEN), { now: new Date('2026-10-25T15:00:00-05:00') })
+    const request = dst.requests.find((r) => r.startsWith('GET /api/v1/planner/items?'))!
+    const query = new URL(request.slice('GET '.length), dst.baseUrl).searchParams
+    assert.equal(query.get('start_date'), '2026-10-25T05:00:00.000Z', 'midnight on Oct 25, Chicago time')
+    assert.equal(query.get('end_date'), '2026-11-08T06:00:00.000Z', 'midnight on Nov 8, Chicago time')
+    console.log('Daylight saving check passed.')
+  } finally {
+    dst.server.close()
+    if (savedTZ === undefined) delete process.env.TZ
+    else process.env.TZ = savedTZ
+  }
+
+  if (writeSample) {
+    mkdirSync(dirname(SAMPLE_PATH), { recursive: true })
+    writeFileSync(SAMPLE_PATH, `${JSON.stringify(sample, null, 2)}\n`)
+    console.log('Saved the browser preview sample: src/renderer/src/dev/sample-dashboard.json')
   }
 }
 

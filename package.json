@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit --composite false -p tsconfig.node.json && tsc --noEmit --composite false -p tsconfig.web.json",
     "mock:canvas": "tsx scripts/mock-canvas.ts",
     "check:mock": "tsx scripts/check-against-mock.ts",
+    "sample:update": "tsx scripts/check-against-mock.ts --write-sample",
     "web:preview": "vite --config vite.web.config.ts"
   },
   "devDependencies": {

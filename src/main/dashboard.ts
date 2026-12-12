@@ -10,6 +10,7 @@ import type {
   MissingItem,
   SyllabusKind
 } from '../shared/types'
+import { isDueThisWeek } from '../shared/due'
 import type { CanvasClient } from './canvas'
 import { stripHtml, truncate } from './html'
 
@@ -141,8 +142,10 @@ export async function buildDashboard(client: CanvasClient, opts: BuildOptions = 
 
   const startOfToday = new Date(now)
   startOfToday.setHours(0, 0, 0, 0)
-  const dueEnd = new Date(startOfToday.getTime() + dueWindowDays * DAY_MS)
-  const weekEnd = startOfToday.getTime() + 7 * DAY_MS
+  // Calendar days, not 24-hour steps, so the window still ends at midnight across a
+  // daylight saving change (the same way weekEnd counts the 7 days).
+  const dueEnd = new Date(startOfToday)
+  dueEnd.setDate(dueEnd.getDate() + dueWindowDays)
   const annStart = new Date(now.getTime() - announcementDays * DAY_MS)
   const annEnd = new Date(now.getTime() + DAY_MS)
 
@@ -227,7 +230,7 @@ export async function buildDashboard(client: CanvasClient, opts: BuildOptions = 
       points: a.points_possible ?? null,
       url: absolute(a.html_url) ?? `${client.baseUrl}/courses/${a.course_id}`
     }))
-    .sort((a, b) => Date.parse(b.dueAt ?? '') - Date.parse(a.dueAt ?? ''))
+    .sort(newestFirst((m) => m.dueAt))
 
   const announcements: Announcement[] = rawAnnouncements
     .map((a) => {
@@ -244,11 +247,8 @@ export async function buildDashboard(client: CanvasClient, opts: BuildOptions = 
         url: absolute(a.html_url) ?? client.baseUrl
       }
     })
-    .sort((a, b) => Date.parse(b.postedAt ?? '') - Date.parse(a.postedAt ?? ''))
+    .sort(newestFirst((a) => a.postedAt))
     .slice(0, 20)
-
-  const isOpen = (item: DueItem) =>
-    !item.status.submitted && !item.status.excused && !item.status.markedDone && !item.status.graded
 
   // Which courses to show by default: the ones starred in Canvas (what the Canvas dashboard
   // shows). With no stars, or every course starred, fall back to courses that haven't ended,
@@ -287,9 +287,7 @@ export async function buildDashboard(client: CanvasClient, opts: BuildOptions = 
         weighted: !!course.apply_assignment_group_weights,
         groups,
         syllabus: classifySyllabus(course.syllabus_body),
-        dueThisWeek: due.filter(
-          (d) => d.courseId === course.id && isOpen(d) && Date.parse(d.dueAt) < weekEnd
-        ).length,
+        dueThisWeek: due.filter((d) => d.courseId === course.id && isDueThisWeek(d, now)).length,
         missingCount: missing.filter((m) => m.courseId === course.id).length,
         starred: !!course.is_favorite,
         ended,
@@ -318,6 +316,25 @@ function classifySyllabus(html: string | null | undefined): SyllabusKind {
   if (text.length >= 300) return 'text'
   if (linksToFile) return 'file'
   return text.length > 0 ? 'text' : 'none'
+}
+
+/**
+ * A sort comparator: newest date first, then everything without a usable date, in the order
+ * it came in. (Subtracting Date.parse results gives NaN for a missing date, which makes the
+ * order depend on the JS engine.)
+ */
+export function newestFirst<T>(dateOf: (item: T) => string | null): (a: T, b: T) => number {
+  const time = (item: T) => {
+    const date = dateOf(item)
+    const ms = date ? Date.parse(date) : NaN
+    return Number.isNaN(ms) ? null : ms
+  }
+  return (a, b) => {
+    const ta = time(a)
+    const tb = time(b)
+    if (ta === null || tb === null) return (ta === null ? 1 : 0) - (tb === null ? 1 : 0)
+    return tb - ta
+  }
 }
 
 /** Like Promise.all(items.map(fn)) but with at most `limit` requests in flight. */
