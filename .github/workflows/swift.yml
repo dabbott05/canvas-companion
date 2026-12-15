@@ -1,0 +1,71 @@
+# Tests and builds the Swift app on pull requests and pushes to main that touch it (#41).
+# The tests stub the network, so no Canvas token or other secret is needed or available.
+name: Swift app
+
+on:
+  pull_request:
+    paths:
+      - 'apple/**'
+      # SharedSampleTests and the SwiftUI previews read the TypeScript app's sample.
+      - 'src/renderer/src/dev/sample-dashboard.json'
+      - '.github/workflows/swift.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apple/**'
+      - 'src/renderer/src/dev/sample-dashboard.json'
+      - '.github/workflows/swift.yml'
+  workflow_dispatch:
+
+# Read the code, nothing else.
+permissions:
+  contents: read
+
+# A new push to the same pull request cancels the older run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-build:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      # The same Xcode we use locally.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Xcode and Swift versions
+        run: xcodebuild -version && swift --version
+
+      - name: swift test (CanvasKit)
+        working-directory: apple/CanvasKit
+        run: swift test
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+
+      - name: Generate the Xcode project
+        working-directory: apple
+        run: xcodegen generate
+
+      # Unsigned builds: no certificates, profiles or Team ID are involved.
+      - name: Build for the iOS Simulator
+        working-directory: apple
+        run: >-
+          xcodebuild build -quiet -scheme CanvasCompanion
+          -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+
+      - name: Build for the Mac
+        working-directory: apple
+        run: >-
+          xcodebuild build -quiet -scheme CanvasCompanion
+          -destination 'platform=macOS,arch=arm64'
+          -derivedDataPath build CODE_SIGNING_ALLOWED=NO

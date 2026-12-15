@@ -34,7 +34,7 @@ cp Config/Signing.local.xcconfig.example Config/Signing.local.xcconfig
 xcodegen
 ```
 
-`Signing.local.xcconfig` is git-ignored, so each of us can use our own team and bundle ID. Never commit certificates, provisioning profiles or App Store Connect keys.
+`Signing.local.xcconfig` is git-ignored, so each of us can use our own team and bundle ID. Never commit certificates, provisioning profiles or App Store Connect keys. The root `.gitignore` blocks their usual file types (`.p8`, `.p12`, `.cer`, `.mobileprovision`).
 
 ## Tests
 
@@ -45,6 +45,8 @@ cd apple/CanvasKit && swift test
 They also run from Xcode (⌘U on the CanvasCompanion scheme). They use a stubbed network, so no server is needed.
 
 Some tests read `src/renderer/src/dev/sample-dashboard.json`, the dashboard the TypeScript app writes with `npm run sample:update`. They check that both apps use the same JSON shape and count "due this week" the same way. The SwiftUI previews show that sample too, so rerun `npm run sample:update` after changing what the dashboard shows.
+
+On GitHub, every pull request that changes `apple/` or that sample runs these tests. It then builds the app, unsigned, for the iOS Simulator and the Mac with Xcode 27.2 ([`swift.yml`](../.github/workflows/swift.yml)).
 
 ## How it's put together
 

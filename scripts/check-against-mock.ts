@@ -177,6 +177,25 @@ async function main() {
     unstarred.server.close()
   }
 
+  // "Coming up" ends at midnight 14 calendar days out, even when the clocks go back in between
+  // (US daylight saving time ends on November 1, 2026). Run in Chicago time so this means the
+  // same thing on any machine.
+  const savedTZ = process.env.TZ
+  process.env.TZ = 'America/Chicago'
+  const dst = await startMockCanvas(0)
+  try {
+    await buildDashboard(new CanvasClient(dst.baseUrl, MOCK_TOKEN), { now: new Date('2026-10-25T15:00:00-05:00') })
+    const request = dst.requests.find((r) => r.startsWith('GET /api/v1/planner/items?'))!
+    const query = new URL(request.slice('GET '.length), dst.baseUrl).searchParams
+    assert.equal(query.get('start_date'), '2026-10-25T05:00:00.000Z', 'midnight on Oct 25, Chicago time')
+    assert.equal(query.get('end_date'), '2026-11-08T06:00:00.000Z', 'midnight on Nov 8, Chicago time')
+    console.log('Daylight saving check passed.')
+  } finally {
+    dst.server.close()
+    if (savedTZ === undefined) delete process.env.TZ
+    else process.env.TZ = savedTZ
+  }
+
   if (writeSample) {
     mkdirSync(dirname(SAMPLE_PATH), { recursive: true })
     writeFileSync(SAMPLE_PATH, `${JSON.stringify(sample, null, 2)}\n`)
