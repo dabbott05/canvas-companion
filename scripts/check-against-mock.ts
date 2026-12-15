@@ -129,6 +129,13 @@ async function main() {
       topStat,
       'course cards add up to the top stat'
     )
+    // Work due before today doesn't count, even while it's still open (with the app left open
+    // overnight, yesterday's items are still in the list).
+    const fetchedAt = new Date(data.fetchedAt)
+    const yesterday = new Date(fetchedAt)
+    yesterday.setDate(yesterday.getDate() - 1)
+    const openWork = data.due.find((d) => isDueThisWeek(d, fetchedAt))!
+    assert.equal(isDueThisWeek({ ...openWork, dueAt: yesterday.toISOString() }, fetchedAt), false, 'open work due yesterday')
 
     // Missing: skips the one marked done and the one from an old course. The one with no
     // due date goes last, even though the mock lists it first.

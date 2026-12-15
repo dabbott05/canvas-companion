@@ -24,9 +24,12 @@ extension DueItem {
     /// Still needs doing: not submitted, graded, excused or marked done.
     public var isOpen: Bool { status.isOpen }
 
-    /// Open graded work due before the end of the next 7 days (including anything past due today).
+    /// Open graded work due from the start of today to the end of day 7, so anything past due
+    /// earlier today counts, but not work from before today (in a dashboard saved days ago).
     public func isDueThisWeek(now: Date, calendar: Calendar = .current) -> Bool {
-        isOpen && kind.isGradedWork && dueAt < weekEnd(after: now, calendar: calendar)
+        isOpen && kind.isGradedWork
+            && dueAt >= calendar.startOfDay(for: now)
+            && dueAt < weekEnd(after: now, calendar: calendar)
     }
 
     /// The status to show next to the item, if any. What already happened wins over timing.

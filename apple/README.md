@@ -16,6 +16,8 @@ Pick the **CanvasCompanion** scheme, then an iPhone simulator or **My Mac**, and
 
 On first launch, enter your school's Canvas address and a personal access token (Canvas → Account → Settings → Approved Integrations → + New Access Token). The token is saved in the Keychain on that device only (no iCloud sync), and is only ever sent to your Canvas site.
 
+The app keeps a copy of your last dashboard on the device, so it opens straight to it and refreshes in the background. With no connection it still shows that copy, marked **Offline**. The copy is in Application Support, left out of backups, and never includes the token. Disconnecting deletes it.
+
 ### Try it without a real account
 
 ```bash
@@ -56,11 +58,12 @@ On GitHub, every pull request that changes `apple/` or that sample runs these te
   - `CredentialStore.swift`: Keychain storage for the address and token, plus an in-memory version for tests and previews.
   - `Models.swift`: the dashboard's data types, with the same JSON shape as `src/shared/types.ts`.
   - `DashboardBuilder.swift`: fetches courses, grades, weights, planner items, missing work and announcements, and shapes them into the dashboard. A section that fails shows a warning instead of hiding everything. `RawCanvas.swift` has the Canvas response types it reads.
-  - `DueRules.swift`: what counts as "due this week", and the status badge next to each item. The course cards and the top stat both use it, so they always agree.
-  - `DashboardFilter.swift`: which courses and items show, for "Show all" and for picking a course.
+  - `DueRules.swift`: what counts as "due this week" (still open, and due between midnight this morning and the end of the 7th day, counting today as day 1), and the status badge next to each item. The course cards and the top stat both use it, so they always agree.
+  - `DashboardFilter.swift`: which courses and items show, for "Show all" and for picking a course. It counts "due this week" again for the current time, so an older saved dashboard still shows the right numbers.
+  - `DashboardCache.swift`: saves the last dashboard on the device and reads it back, for the right Canvas site only.
   - `CourseColors.swift`, `HTMLText.swift`: course colors, and turning Canvas HTML into plain text.
 - `CanvasCompanion/`: the SwiftUI app.
-  - `AppModel.swift`: what's on screen (loading, connect, dashboard, error), plus refresh, connect and disconnect.
+  - `AppModel.swift`: what's on screen (loading, connect, dashboard, error), plus refresh, connect and disconnect. It shows the saved dashboard first, and the Offline banner when Canvas can't be reached.
   - `DashboardView.swift`, `CourseCard.swift`, `DashboardLists.swift`, `DashboardStyle.swift`: the dashboard screen.
   - `SetupView.swift`: the connect screen. Settings on the dashboard opens it too, with Cancel and Disconnect.
 - `project.yml`, `Config/`: the XcodeGen spec and build settings.

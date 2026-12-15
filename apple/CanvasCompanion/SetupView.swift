@@ -136,5 +136,5 @@ struct SettingsSheet: View {
 
 #Preview {
     NavigationStack { SetupView(message: nil) }
-        .environment(AppModel(store: InMemoryCredentialStore()))
+        .environment(AppModel(store: InMemoryCredentialStore(), cache: nil))
 }

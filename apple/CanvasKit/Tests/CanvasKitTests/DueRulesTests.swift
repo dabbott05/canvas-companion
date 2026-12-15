@@ -38,6 +38,8 @@ struct DueRulesTests {
         #expect(counts(dueItem(kind: .quiz, due: isoDate("2026-12-16T05:59:00Z"))))
         #expect(counts(dueItem(kind: .discussion, due: isoDate("2026-12-12T00:00:00Z"))))
         #expect(!counts(dueItem(due: isoDate("2026-12-16T06:00:00Z")))) // exactly at the end
+        #expect(counts(dueItem(due: isoDate("2026-12-09T06:00:00Z")))) // midnight this morning
+        #expect(!counts(dueItem(due: isoDate("2026-12-09T05:59:00Z")))) // 11:59 pm yesterday, still open
         #expect(!counts(dueItem(due: isoDate("2026-12-10T00:00:00Z"), submitted: true)))
         #expect(!counts(dueItem(due: isoDate("2026-12-10T00:00:00Z"), graded: true)))
         #expect(!counts(dueItem(due: isoDate("2026-12-10T00:00:00Z"), excused: true)))

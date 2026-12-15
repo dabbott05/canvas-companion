@@ -89,7 +89,9 @@ struct DashboardView: View {
 
     @ViewBuilder
     private var banners: some View {
-        if let error = model.refreshError {
+        if model.isOffline {
+            Banner(tone: .warn) { Text("**Offline.** Couldn't reach Canvas, so this is your dashboard from the last sync.") }
+        } else if let error = model.refreshError {
             Banner(tone: .danger) { Text("Couldn't refresh: \(error)") }
         }
         if !data.warnings.isEmpty {
@@ -208,6 +210,6 @@ struct DashboardView: View {
             ContentUnavailableView("No sample data", systemImage: "doc.questionmark", description: Text(DashboardData.previewMissingHelp))
         }
     }
-    .environment(AppModel(store: InMemoryCredentialStore()))
+    .environment(AppModel(store: InMemoryCredentialStore(), cache: nil))
 }
 #endif
