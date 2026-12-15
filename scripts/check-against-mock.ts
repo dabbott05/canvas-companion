@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { isDueThisWeek } from '../src/shared/due'
+import { isComingUp, isDueThisWeek } from '../src/shared/due'
 import type { DashboardData } from '../src/shared/types'
 import { CanvasClient, CanvasError, normalizeBaseUrl } from '../src/main/canvas'
 import { buildDashboard, newestFirst } from '../src/main/dashboard'
@@ -136,6 +136,25 @@ async function main() {
     yesterday.setDate(yesterday.getDate() - 1)
     const openWork = data.due.find((d) => isDueThisWeek(d, fetchedAt))!
     assert.equal(isDueThisWeek({ ...openWork, dueAt: yesterday.toISOString() }, fetchedAt), false, 'open work due yesterday')
+
+    // "Coming up" with the app left open for 3 days: everything from that day on, plus work still
+    // to hand in from earlier days. Finished work, the to-do and the peer review from then are gone.
+    const later = new Date(fetchedAt)
+    later.setDate(later.getDate() + 3)
+    assert.deepEqual(
+      data.due.filter((d) => isComingUp(d, later)).map((d) => d.title),
+      [
+        'Quiz 9: Membrane Transport',
+        'WebAssign 14.6',
+        'Final Portfolio',
+        'Final exam review: post one question',
+        'Lab Report 8: Enzyme Kinetics',
+        'Advising appointment',
+        'Final Exam',
+        'Final Exam'
+      ],
+      'coming up, 3 days later'
+    )
 
     // Missing: skips the one marked done and the one from an old course. The one with no
     // due date goes last, even though the mock lists it first.

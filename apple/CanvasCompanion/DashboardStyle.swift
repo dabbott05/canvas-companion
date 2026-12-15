@@ -133,18 +133,34 @@ struct StatTile: View {
     }
 }
 
+/// A message above the dashboard. The icon and the tinted background show the tone, and the text
+/// stays the normal text color: orange text on the light orange tint was about 2:1 contrast.
 struct Banner<Content: View>: View {
     let tone: Tone
+    /// An SF Symbol, if not the tone's usual one.
+    var systemImage: String?
     @ViewBuilder let content: Content
 
     var body: some View {
-        content
-            .font(.callout)
-            .foregroundStyle(tone.color)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(tone.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: systemImage ?? defaultImage)
+                .foregroundStyle(tone.color)
+                .accessibilityHidden(true)
+            content
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .font(.callout)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(tone.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private var defaultImage: String {
+        switch tone {
+        case .danger: "exclamationmark.octagon.fill"
+        case .warn: "exclamationmark.triangle.fill"
+        case .ok, .muted, .accent: "info.circle.fill"
+        }
     }
 }
 

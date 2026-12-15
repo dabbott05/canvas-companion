@@ -23,6 +23,7 @@ public struct FilteredDashboard: Sendable, Equatable {
     public let hiddenCourseCount: Int
     /// The picked course, if it's one of the cards on screen.
     public let selectedCourse: CourseSummary?
+    /// "Coming up": see `DueItem.isComingUp(now:calendar:)`.
     public let due: [DueItem]
     public let missing: [MissingItem]
     public let announcements: [Announcement]
@@ -54,7 +55,7 @@ extension DashboardData {
             return courseID.map(visibleIDs.contains) ?? true
         }
 
-        let due = due.filter { inView($0.courseID) }
+        let due = due.filter { inView($0.courseID) && $0.isComingUp(now: now, calendar: calendar) }
         return FilteredDashboard(
             courses: visible,
             hiddenCourseCount: courses.count { !$0.shownByDefault },

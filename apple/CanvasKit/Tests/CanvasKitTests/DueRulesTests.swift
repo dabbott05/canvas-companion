@@ -49,6 +49,30 @@ struct DueRulesTests {
         }
     }
 
+    @Test("Coming up: everything from today on, and open graded work from earlier days")
+    func comingUp() {
+        func shown(_ item: DueItem) -> Bool { item.isComingUp(now: fixtureNow, calendar: chicago) }
+        let today = isoDate("2026-12-09T06:00:00Z") // midnight this morning in Chicago
+        let yesterday = isoDate("2026-12-09T05:59:00Z") // 11:59 pm yesterday
+
+        // From midnight this morning, everything shows, finished or not.
+        #expect(shown(dueItem(due: today, submitted: true)))
+        #expect(shown(dueItem(kind: .event, due: today)))
+        #expect(shown(dueItem(kind: .note, due: isoDate("2026-12-20T00:00:00Z"))))
+
+        // Before that, only graded work that's still open. It shows as Past due.
+        #expect(shown(dueItem(due: yesterday)))
+        #expect(shown(dueItem(kind: .discussion, due: yesterday)))
+        #expect(shown(dueItem(kind: .quiz, due: isoDate("2026-12-01T12:00:00Z"), missing: true)))
+        #expect(!shown(dueItem(due: yesterday, submitted: true)))
+        #expect(!shown(dueItem(due: yesterday, graded: true)))
+        #expect(!shown(dueItem(due: yesterday, excused: true)))
+        #expect(!shown(dueItem(due: yesterday, markedDone: true)))
+        for kind in [ItemKind.peerReview, .event, .page, .note, .other] {
+            #expect(!shown(dueItem(kind: kind, due: yesterday)))
+        }
+    }
+
     @Test("Badges: what already happened wins, then timing for graded work")
     func badges() {
         let now = fixtureNow

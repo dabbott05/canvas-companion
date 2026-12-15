@@ -59,6 +59,22 @@ struct DashboardFilterTests {
         #expect(later.dueThisWeek == 0)
     }
 
+    @Test("Coming up on an old saved dashboard leaves out what's finished from earlier days")
+    func comingUpOnOldCopy() {
+        var saved = data
+        saved.due = [
+            dueItem("handed in", due: isoDate("2026-12-09T15:00:00Z"), submitted: true),
+            dueItem("still open", kind: .quiz, due: isoDate("2026-12-09T20:00:00Z")),
+            dueItem("event", kind: .event, due: isoDate("2026-12-10T20:00:00Z")),
+            dueItem("handed in today", due: isoDate("2026-12-12T15:00:00Z"), submitted: true),
+            dueItem("next week", due: isoDate("2026-12-14T15:00:00Z"))
+        ]
+        // Three days after it was saved, at noon in Chicago.
+        let view = saved.filtered(by: DashboardFilter(), now: isoDate("2026-12-12T18:00:00Z"), calendar: chicago)
+        #expect(view.due.map(\.id) == ["still open", "handed in today", "next week"])
+        #expect(view.dueThisWeek == 1) // "still open" is past due from an earlier day
+    }
+
     @Test("Show all puts the default courses first, then the rest")
     func showAll() {
         let view = filtered(DashboardFilter(showAllCourses: true))
