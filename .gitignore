@@ -12,5 +12,8 @@ dist
 *.p8
 *.p12
 *.cer
+*.pem
+*.key
+*.certSigningRequest
 *.mobileprovision
 *.provisionprofile

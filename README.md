@@ -28,7 +28,9 @@ On first launch, enter your school's Canvas address and a personal access token 
 | `npm run mock:canvas` | Starts the fake Canvas server on port 4010 |
 | `npm run web:preview` | Shows the UI in a normal browser with sample data (add `?setup` for the connect screen) |
 
-GitHub runs `typecheck`, `check:mock` and `build` on every pull request and push to `main` ([`electron.yml`](.github/workflows/electron.yml)). It runs the Swift tests and builds when `apple/` changes ([`swift.yml`](.github/workflows/swift.yml)). The checks use the fake Canvas server and stubs only. Keep a real token in `.env`, which git ignores, and don't add it to the repo's GitHub secrets.
+GitHub runs `typecheck`, `check:mock` and `build` on pull requests and pushes to `main`, except ones that only change `apple/` ([`electron.yml`](.github/workflows/electron.yml)). It runs the Swift tests and builds when `apple/` changes ([`swift.yml`](.github/workflows/swift.yml)).
+
+The checks use the fake Canvas server and stubs, so they never need a real token. If you keep your own token on your machine, put it in `.env`: git ignores that file, and nothing in the repo reads it. Paste the token into the app's connect screen, and don't add it to the repo's GitHub secrets.
 
 To try the desktop app without a real account:
 
