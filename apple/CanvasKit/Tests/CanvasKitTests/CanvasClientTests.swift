@@ -129,6 +129,16 @@ struct CanvasClientTests {
         #expect(error?.message.hasPrefix("Couldn't reach https://nowhere-") == true)
     }
 
+    @Test("A request in a cancelled task is reported as cancelled, not as a connection problem")
+    func cancelledTask() async throws {
+        let client = try FakeCanvas { _ in .init(body: #"{"id": 1, "name": "Sam"}"#) }.client()
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await client.currentUser()
+        }
+        await #expect(throws: CanvasError.cancelled) { try await task.value }
+    }
+
     @Test("Follows redirects on the same site but refuses ones to another site")
     func redirects() async throws {
         let site = URL(string: "https://school.instructure.com")!
