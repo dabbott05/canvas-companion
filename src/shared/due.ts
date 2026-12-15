@@ -12,14 +12,25 @@ export const isOpen = (item: DueItem): boolean =>
 /** Assignments, quizzes and discussions: work you hand in. Events, pages, peer reviews and to-dos aren't. */
 export const isGradedWork = (item: DueItem): boolean => GRADED_KINDS.has(item.kind)
 
+/** Midnight at the start of today. */
+export function dayStart(now: Date | number): number {
+  const start = new Date(now)
+  start.setHours(0, 0, 0, 0)
+  return start.getTime()
+}
+
 /** Midnight at the end of the 7th day, counting today as day 1. */
 export function weekEnd(now: Date | number): number {
-  const end = new Date(now)
-  end.setHours(0, 0, 0, 0)
+  const end = new Date(dayStart(now))
   end.setDate(end.getDate() + 7)
   return end.getTime()
 }
 
-/** Open graded work due before the end of the next 7 days (including anything past due today). */
-export const isDueThisWeek = (item: DueItem, now: Date | number): boolean =>
-  isOpen(item) && isGradedWork(item) && Date.parse(item.dueAt) < weekEnd(now)
+/**
+ * Open graded work due from the start of today to the end of day 7, so anything past due earlier
+ * today counts, but not work from before today (for example, with the app left open overnight).
+ */
+export function isDueThisWeek(item: DueItem, now: Date | number): boolean {
+  const due = Date.parse(item.dueAt)
+  return isOpen(item) && isGradedWork(item) && due >= dayStart(now) && due < weekEnd(now)
+}

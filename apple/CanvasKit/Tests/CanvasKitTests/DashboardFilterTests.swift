@@ -43,6 +43,22 @@ struct DashboardFilterTests {
         #expect(view.dueThisWeek == 1)
     }
 
+    @Test("Card counts are as of now, so an old saved dashboard still adds up to the top stat")
+    func countsAsOfNow() {
+        var saved = data
+        saved.courses = saved.courses.map { var course = $0; course.dueThisWeek = 5; return course } // out of date
+        let all = DashboardFilter(showAllCourses: true)
+
+        let today = saved.filtered(by: all, now: fixtureNow, calendar: chicago)
+        #expect(today.courses.map(\.dueThisWeek) == [1, 0, 1])
+        #expect(today.courses.map(\.dueThisWeek).reduce(0, +) == today.dueThisWeek)
+
+        // Three days later, everything in it was due before today.
+        let later = saved.filtered(by: all, now: fixtureNow.addingTimeInterval(3 * 86_400), calendar: chicago)
+        #expect(later.courses.map(\.dueThisWeek) == [0, 0, 0])
+        #expect(later.dueThisWeek == 0)
+    }
+
     @Test("Show all puts the default courses first, then the rest")
     func showAll() {
         let view = filtered(DashboardFilter(showAllCourses: true))

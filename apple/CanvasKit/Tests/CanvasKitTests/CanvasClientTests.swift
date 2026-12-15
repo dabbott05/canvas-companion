@@ -23,6 +23,7 @@ struct CanvasClientTests {
         let error = await #expect(throws: CanvasError.self) { try await canvas.client().currentUser() }
         #expect(error?.status == 401)
         #expect(error?.isUnauthorized == true)
+        #expect(error?.isUnreachable == false) // Canvas answered, so this isn't "offline"
         #expect(error?.message.contains("rejected the access token") == true)
     }
 
@@ -127,6 +128,7 @@ struct CanvasClientTests {
         )
         let error = await #expect(throws: CanvasError.self) { try await client.currentUser() }
         #expect(error?.message.hasPrefix("Couldn't reach https://nowhere-") == true)
+        #expect(error?.isUnreachable == true)
     }
 
     @Test("A request in a cancelled task is reported as cancelled, not as a connection problem")

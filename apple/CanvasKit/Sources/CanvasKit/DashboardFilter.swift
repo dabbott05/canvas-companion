@@ -17,6 +17,7 @@ public struct DashboardFilter: Sendable, Equatable {
 /// The dashboard's data narrowed to what the filter shows.
 public struct FilteredDashboard: Sendable, Equatable {
     /// The course cards to show. With "show all", the ones shown by default come first.
+    /// Their "due this week" counts are as of the time the dashboard was filtered.
     public let courses: [CourseSummary]
     /// How many courses are left out unless you show all of them.
     public let hiddenCourseCount: Int
@@ -31,9 +32,19 @@ public struct FilteredDashboard: Sendable, Equatable {
 
 extension DashboardData {
     public func filtered(by filter: DashboardFilter, now: Date, calendar: Calendar = .current) -> FilteredDashboard {
-        let visible = filter.showAllCourses
+        // Count each card's "due this week" again as of `now`, like the top stat. A saved
+        // dashboard can be days old, and the counts from when it was fetched would disagree.
+        let allDue = due
+        func countedNow(_ course: CourseSummary) -> CourseSummary {
+            var course = course
+            course.dueThisWeek = allDue.count { $0.courseID == course.id && $0.isDueThisWeek(now: now, calendar: calendar) }
+            return course
+        }
+
+        let visible = (filter.showAllCourses
             ? courses.sorted { $0.shownByDefault && !$1.shownByDefault }
             : courses.filter(\.shownByDefault)
+        ).map(countedNow)
         let visibleIDs = Set(visible.map(\.id))
         let selectedID = filter.selectedCourseID.flatMap { visibleIDs.contains($0) ? $0 : nil }
 

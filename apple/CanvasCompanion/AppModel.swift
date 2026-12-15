@@ -19,13 +19,18 @@ final class AppModel {
     private(set) var isRefreshing = false
     /// Why the last refresh failed, while the older dashboard is still on screen.
     private(set) var refreshError: String?
+    /// The last refresh couldn't reach Canvas at all, so the dashboard on screen is from the last sync.
+    private(set) var isOffline = false
     /// The last Canvas address used, to prefill the connect form.
     private(set) var savedBaseURL: URL?
 
     private let store: any CredentialStore
+    /// Where the last dashboard is saved between launches. Nil keeps nothing on the device.
+    private let cache: DashboardCache?
 
-    init(store: any CredentialStore = AppModel.defaultStore()) {
+    init(store: any CredentialStore = AppModel.defaultStore(), cache: DashboardCache? = .standard) {
         self.store = store
+        self.cache = cache
     }
 
     /// In Debug builds you can point the app at the mock Canvas server with the
@@ -42,9 +47,10 @@ final class AppModel {
         return KeychainCredentialStore()
     }
 
-    /// Runs at launch: finds the saved connection and loads the dashboard.
+    /// Runs at launch: finds the saved connection, shows the dashboard saved last time straight
+    /// away if there is one, then loads a fresh one.
     func start() async {
-        phase = .loading
+        if dashboard == nil { phase = .loading }
         let saved: CanvasCredentials?
         do {
             saved = try store.load()
@@ -57,37 +63,59 @@ final class AppModel {
             return
         }
         savedBaseURL = saved.baseURL
+        if dashboard == nil, let lastTime = cache?.load(for: saved.baseURL) {
+            dashboard = lastTime
+            phase = .dashboard
+        }
         await refresh()
     }
 
-    /// Loads the dashboard again. If that fails, an older dashboard stays on screen with
-    /// an error, except when Canvas rejects the token: then it's back to the connect screen.
-    /// A cancelled refresh changes nothing on screen.
+    /// Loads the dashboard again and saves it on the device. If that fails, an older dashboard
+    /// stays on screen with an error (or as "offline" when Canvas can't be reached), except when
+    /// Canvas rejects the token: then it's back to the connect screen. A cancelled refresh
+    /// changes nothing on screen.
     func refresh() async {
         guard !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
-        do {
-            guard let credentials = try store.load() else {
-                phase = .setup(message: nil)
-                return
-            }
-            let client = try CanvasClient(credentials: credentials)
-            dashboard = try await client.dashboard()
-            refreshError = nil
-            phase = .dashboard
-        } catch {
-            if error.isCancelled, dashboard != nil {
-                return
-            } else if error.isUnauthorized {
-                phase = .setup(message: error.message)
-            } else if dashboard != nil {
-                refreshError = error.message
+        // Normally runs once. If you disconnect or connect another account while it's loading,
+        // what it loaded is dropped, so it never shows or saves the wrong account's data.
+        while true {
+            var credentials: CanvasCredentials?
+            do {
+                credentials = try store.load()
+                guard let credentials else {
+                    phase = .setup(message: nil)
+                    return
+                }
+                let fresh = try await CanvasClient(credentials: credentials).dashboard()
+                if accountChanged(since: credentials) { continue }
+                dashboard = fresh
+                refreshError = nil
+                isOffline = false
                 phase = .dashboard
-            } else {
-                phase = .failed(message: error.message)
+                try? cache?.save(fresh)
+            } catch {
+                if let credentials, accountChanged(since: credentials) { continue }
+                if error.isCancelled, dashboard != nil {
+                    return
+                } else if error.isUnauthorized {
+                    phase = .setup(message: error.message)
+                } else if dashboard != nil {
+                    refreshError = error.message
+                    isOffline = error.isUnreachable
+                    phase = .dashboard
+                } else {
+                    phase = .failed(message: error.message)
+                }
             }
+            return
         }
+    }
+
+    /// You disconnected or connected another account since `credentials` were read.
+    private func accountChanged(since credentials: CanvasCredentials) -> Bool {
+        (try? store.load()) != credentials
     }
 
     /// Checks the address and token with Canvas, saves them, then loads the dashboard.
@@ -101,18 +129,22 @@ final class AppModel {
         } catch {
             return error.message
         }
+        cache?.clear()
         dashboard = nil
         refreshError = nil
+        isOffline = false
         phase = .loading
         await refresh()
         return nil
     }
 
-    /// Forgets the token and anything loaded with it.
+    /// Forgets the token and anything loaded with it, including the dashboard saved on the device.
     func disconnect() {
         try? store.clear()
+        cache?.clear()
         dashboard = nil
         refreshError = nil
+        isOffline = false
         savedBaseURL = nil
         phase = .setup(message: nil)
     }

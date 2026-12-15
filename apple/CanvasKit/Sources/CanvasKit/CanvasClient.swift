@@ -87,9 +87,7 @@ public struct CanvasClient: Sendable {
                 throw .cancelled
             } catch {
                 if error is CancellationError || Task.isCancelled { throw .cancelled }
-                throw CanvasError(
-                    "Couldn't reach \(baseURL.absoluteString). Check the address and your internet connection."
-                )
+                throw .unreachable(baseURL)
             }
             if (200..<300).contains(response.statusCode) { return (data, response) }
 
