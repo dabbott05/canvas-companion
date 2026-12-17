@@ -14,7 +14,45 @@ struct SetupView: View {
     @State private var busy = false
     @State private var error: String?
 
+    /// The widest the form gets, including its own insets.
+    private static let maxFormWidth: CGFloat = 560
+
     var body: some View {
+        // Reads the width in the same layout pass as the form, so the margins and the title
+        // are right from the first frame.
+        GeometryReader { proxy in
+            // Centers the form at `maxFormWidth` once the screen is wider than that.
+            let sideMargin = max(0, (proxy.size.width - Self.maxFormWidth) / 2)
+            form
+                // Keeps the form a readable width on a wide iPad or Mac window, while its
+                // background and scrolling still fill it. Narrowing the form's frame left white
+                // bands at the sides. This adds to the form's own insets, so on narrower
+                // screens nothing changes.
+                .safeAreaPadding(.horizontal, sideMargin)
+                #if os(iOS)
+                // With the form centered, a large title at the left edge would hang outside it,
+                // so it goes in the bar, centered above it.
+                .navigationBarTitleDisplayMode(sideMargin > 40 ? .inline : .large)
+                #endif
+        }
+        .navigationTitle("Connect to Canvas")
+        .toolbar {
+            if let onClose {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", action: onClose).disabled(busy)
+                }
+            }
+        }
+        .onAppear {
+            if address.isEmpty, let saved = model.savedBaseURL {
+                // Just the host for a normal https site; the whole address for a local test server.
+                address = saved.scheme == "https" && saved.port == nil ? saved.host() ?? "" : saved.absoluteString
+            }
+            error = message
+        }
+    }
+
+    private var form: some View {
         Form {
             Section {
                 Text("Canvas Companion reads your courses with a personal access token. It's kept in your Keychain on this device and is only ever sent to your school's Canvas site.")
@@ -88,23 +126,6 @@ struct SetupView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(maxWidth: 560)
-        .frame(maxWidth: .infinity)
-        .navigationTitle("Connect to Canvas")
-        .toolbar {
-            if let onClose {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", action: onClose).disabled(busy)
-                }
-            }
-        }
-        .onAppear {
-            if address.isEmpty, let saved = model.savedBaseURL {
-                // Just the host for a normal https site; the whole address for a local test server.
-                address = saved.scheme == "https" && saved.port == nil ? saved.host() ?? "" : saved.absoluteString
-            }
-            error = message
-        }
     }
 
     private func connect() async {

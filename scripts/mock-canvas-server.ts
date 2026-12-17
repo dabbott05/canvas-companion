@@ -7,12 +7,12 @@ import type { AddressInfo } from 'node:net'
 
 export const MOCK_TOKEN = 'mock-token'
 
-const DAY = 86_400_000
 
 function at(now: Date, dayOffset: number, hour: number, minute = 0): string {
   const d = new Date(now)
   d.setHours(0, 0, 0, 0)
-  d.setTime(d.getTime() + dayOffset * DAY)
+  // Calendar days, so an item stays on its day when the clocks change in between.
+  d.setDate(d.getDate() + dayOffset)
   d.setHours(hour, minute, 0, 0)
   return d.toISOString()
 }
