@@ -89,11 +89,16 @@ struct Panel<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.headline)
-                Spacer()
-                if let subtitle {
-                    Text(subtitle).font(.caption).foregroundStyle(.secondary)
+            // The subtitle goes under the title when both don't fit on one line.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(title).font(.headline)
+                    Spacer()
+                    subtitleText
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.headline)
+                    subtitleText
                 }
             }
             .padding(.horizontal, 6)
@@ -104,6 +109,13 @@ struct Panel<Content: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .cardBackground()
     }
+
+    @ViewBuilder
+    private var subtitleText: some View {
+        if let subtitle {
+            Text(subtitle).font(.caption).foregroundStyle(.secondary)
+        }
+    }
 }
 
 struct StatTile: View {
@@ -112,24 +124,42 @@ struct StatTile: View {
     var tone: Tone? = nil
     /// Three across an iPhone: less padding, so "announcements" fits on one line.
     var compact = false
+    /// One tile a row, at the accessibility text sizes: the number, then the whole label beside it.
+    var inline = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(value, format: .number)
-                .font(.title2.weight(.semibold).monospacedDigit())
-                .foregroundStyle(tone?.color ?? .primary)
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(2, reservesSpace: false)
-                // Shrink a little on the smallest phones rather than split a word across lines.
-                .minimumScaleFactor(0.8)
+        Group {
+            if inline {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    number
+                    Text(label)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 2) {
+                    number
+                    Text(label)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2, reservesSpace: false)
+                        // Shrink a little on the smallest phones rather than split a word across lines.
+                        .minimumScaleFactor(0.8)
+                }
+            }
         }
         .padding(.horizontal, compact ? 10 : 14)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .cardBackground(cornerRadius: 10)
         .accessibilityElement(children: .combine)
+    }
+
+    private var number: some View {
+        Text(value, format: .number)
+            .font(.title2.weight(.semibold).monospacedDigit())
+            .foregroundStyle(tone?.color ?? .primary)
     }
 }
 
