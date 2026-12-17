@@ -32,6 +32,15 @@ extension DueItem {
             && dueAt < weekEnd(after: now, calendar: calendar)
     }
 
+    /// Whether it belongs in "Coming up": anything due from the start of today, plus open graded
+    /// work from earlier days. A fresh sync starts at today, but a dashboard saved days ago (or left
+    /// open overnight) still has earlier days. Finished work from then is left out, and so is
+    /// anything that isn't graded work (events, to-dos, peer reviews). Work still to hand in stays,
+    /// marked Past due, because the saved Missing list is from before it was due.
+    public func isComingUp(now: Date, calendar: Calendar = .current) -> Bool {
+        dueAt >= calendar.startOfDay(for: now) || (isOpen && kind.isGradedWork)
+    }
+
     /// The status to show next to the item, if any. What already happened wins over timing.
     public func badge(now: Date) -> DueBadge? {
         if status.excused { return .excused }

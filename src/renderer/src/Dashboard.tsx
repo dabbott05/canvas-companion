@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Announcement, CourseSummary, DashboardData, DueItem, ItemKind, MissingItem } from '../../shared/types'
-import { isDueThisWeek, isGradedWork, isOpen } from '../../shared/due'
+import { isComingUp, isDueThisWeek, isGradedWork, isOpen } from '../../shared/due'
 import { openLink } from './bridge'
 import {
   assignCourseColors,
@@ -33,9 +33,16 @@ export function Dashboard({ data, refreshing, refreshError, onRefresh, onSetting
   }, [data.courses])
 
   // Starred courses by default (or current ones when nothing is starred); everything when showAll.
-  const courses = showAll
-    ? [...data.courses].sort((a, b) => Number(b.shownByDefault) - Number(a.shownByDefault))
-    : data.courses.filter((c) => c.shownByDefault)
+  // Each card's "due this week" is counted again as of now, like the top stat: with the app left
+  // open overnight, the counts from the sync would disagree with it.
+  const courses = (
+    showAll
+      ? [...data.courses].sort((a, b) => Number(b.shownByDefault) - Number(a.shownByDefault))
+      : data.courses.filter((c) => c.shownByDefault)
+  ).map((c) => ({
+    ...c,
+    dueThisWeek: data.due.filter((d) => d.courseId === c.id && isDueThisWeek(d, now)).length
+  }))
   const hideableCount = data.courses.filter((c) => !c.shownByDefault).length
   const visibleIds = new Set(courses.map((c) => c.id))
   const courseFilter = selectedCourse !== null && visibleIds.has(selectedCourse) ? selectedCourse : null
@@ -43,7 +50,7 @@ export function Dashboard({ data, refreshing, refreshError, onRefresh, onSetting
   // Items with no course (your own to-dos) always show.
   const inView = (id: number | null) =>
     courseFilter === null ? id === null || visibleIds.has(id) : id === courseFilter
-  const due = data.due.filter((d) => inView(d.courseId))
+  const due = data.due.filter((d) => inView(d.courseId) && isComingUp(d, now))
   const missing = data.missing.filter((m) => inView(m.courseId))
   const announcements = data.announcements.filter((a) => inView(a.courseId))
   const filteredCourse = courses.find((c) => c.id === courseFilter) ?? null

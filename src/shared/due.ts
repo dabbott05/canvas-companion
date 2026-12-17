@@ -34,3 +34,14 @@ export function isDueThisWeek(item: DueItem, now: Date | number): boolean {
   const due = Date.parse(item.dueAt)
   return isOpen(item) && isGradedWork(item) && due >= dayStart(now) && due < weekEnd(now)
 }
+
+/**
+ * Whether an item belongs in "Coming up": anything due from the start of today, plus open graded
+ * work from earlier days. A fresh sync starts at today, but with the app left open overnight the
+ * list still has earlier days. Finished work from then is left out, and so is anything that isn't
+ * graded work (events, to-dos, peer reviews). Work still to hand in stays, marked Past due, because
+ * the Missing list is from before it was due.
+ */
+export function isComingUp(item: DueItem, now: Date | number): boolean {
+  return Date.parse(item.dueAt) >= dayStart(now) || (isOpen(item) && isGradedWork(item))
+}

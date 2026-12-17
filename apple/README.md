@@ -58,7 +58,7 @@ On GitHub, every pull request that changes `apple/` or that sample runs these te
   - `CredentialStore.swift`: Keychain storage for the address and token, plus an in-memory version for tests and previews.
   - `Models.swift`: the dashboard's data types, with the same JSON shape as `src/shared/types.ts`.
   - `DashboardBuilder.swift`: fetches courses, grades, weights, planner items, missing work and announcements, and shapes them into the dashboard. A section that fails shows a warning instead of hiding everything. `RawCanvas.swift` has the Canvas response types it reads.
-  - `DueRules.swift`: what counts as "due this week" (still open, and due between midnight this morning and the end of the 7th day, counting today as day 1), and the status badge next to each item. The course cards and the top stat both use it, so they always agree.
+  - `DueRules.swift`: what counts as "due this week" (still open, and due between midnight this morning and the end of the 7th day, counting today as day 1), what shows in "Coming up", and the status badge next to each item. The course cards and the top stat both use it, so they always agree.
   - `DashboardFilter.swift`: which courses and items show, for "Show all" and for picking a course. It counts "due this week" again for the current time, so an older saved dashboard still shows the right numbers.
   - `DashboardCache.swift`: saves the last dashboard on the device and reads it back, for the right Canvas site only.
   - `CourseColors.swift`, `HTMLText.swift`: course colors, and turning Canvas HTML into plain text.

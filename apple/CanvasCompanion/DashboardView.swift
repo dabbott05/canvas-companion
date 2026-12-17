@@ -90,7 +90,7 @@ struct DashboardView: View {
     @ViewBuilder
     private var banners: some View {
         if model.isOffline {
-            Banner(tone: .warn) { Text("**Offline.** Couldn't reach Canvas, so this is your dashboard from the last sync.") }
+            Banner(tone: .warn, systemImage: "wifi.slash") { Text("**Offline.** Couldn't reach Canvas, so this is your dashboard from the last sync.") }
         } else if let error = model.refreshError {
             Banner(tone: .danger) { Text("Couldn't refresh: \(error)") }
         }
