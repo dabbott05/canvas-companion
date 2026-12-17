@@ -8,12 +8,24 @@ import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { isDueThisWeek } from '../src/shared/due'
-import type { DashboardData } from '../src/shared/types'
+import type { DashboardData, DueItem } from '../src/shared/types'
 import { CanvasClient, CanvasError, normalizeBaseUrl } from '../src/main/canvas'
 import { buildDashboard, newestFirst } from '../src/main/dashboard'
 import { MOCK_TOKEN, startMockCanvas } from './mock-canvas-server'
 
 const SAMPLE_PATH = join(__dirname, '../src/renderer/src/dev/sample-dashboard.json')
+
+/** Runs `work` with the local time zone set to `timeZone`, so date checks mean the same on any machine. */
+async function inTimeZone<T>(timeZone: string, work: () => Promise<T> | T): Promise<T> {
+  const saved = process.env.TZ
+  process.env.TZ = timeZone
+  try {
+    return await work()
+  } finally {
+    if (saved === undefined) delete process.env.TZ
+    else process.env.TZ = saved
+  }
+}
 
 async function main() {
   const writeSample = process.argv.includes('--write-sample')
@@ -38,6 +50,28 @@ async function main() {
       .map((x) => x.id),
     ['d', 'b', 'a', 'c', 'e']
   )
+
+  // "Due this week" runs to midnight at the end of day 7, counting today as day 1, in local
+  // time. Checked in Chicago the week the clocks go back (November 1, 2026), so a week of
+  // 6 or 8 days, or of 7 × 24 hours, fails here.
+  await inTimeZone('America/Chicago', () => {
+    const now = new Date('2026-10-29T10:00:00-05:00') // Thursday morning: day 1
+    const assignmentDue = (dueAt: string): DueItem => ({
+      id: 'assignment-1',
+      kind: 'assignment',
+      title: 'Problem set',
+      courseId: 101,
+      courseName: 'BIO 201',
+      dueAt,
+      points: 10,
+      url: null,
+      status: { submitted: false, graded: false, late: false, missing: false, excused: false, markedDone: false }
+    })
+    assert.equal(isDueThisWeek(assignmentDue('2026-10-29T08:00:00-05:00'), now), true, 'past due earlier today')
+    assert.equal(isDueThisWeek(assignmentDue('2026-11-03T23:59:00-06:00'), now), true, '11:59pm on day 6')
+    assert.equal(isDueThisWeek(assignmentDue('2026-11-04T23:59:00-06:00'), now), true, '11:59pm on day 7')
+    assert.equal(isDueThisWeek(assignmentDue('2026-11-05T00:00:00-06:00'), now), false, 'midnight starting day 8')
+  })
 
   let sample: DashboardData
   const { server, baseUrl, requests } = await startMockCanvas(0)
@@ -187,21 +221,19 @@ async function main() {
   // "Coming up" ends at midnight 14 calendar days out, even when the clocks go back in between
   // (US daylight saving time ends on November 1, 2026). Run in Chicago time so this means the
   // same thing on any machine.
-  const savedTZ = process.env.TZ
-  process.env.TZ = 'America/Chicago'
-  const dst = await startMockCanvas(0)
-  try {
-    await buildDashboard(new CanvasClient(dst.baseUrl, MOCK_TOKEN), { now: new Date('2026-10-25T15:00:00-05:00') })
-    const request = dst.requests.find((r) => r.startsWith('GET /api/v1/planner/items?'))!
-    const query = new URL(request.slice('GET '.length), dst.baseUrl).searchParams
-    assert.equal(query.get('start_date'), '2026-10-25T05:00:00.000Z', 'midnight on Oct 25, Chicago time')
-    assert.equal(query.get('end_date'), '2026-11-08T06:00:00.000Z', 'midnight on Nov 8, Chicago time')
-    console.log('Daylight saving check passed.')
-  } finally {
-    dst.server.close()
-    if (savedTZ === undefined) delete process.env.TZ
-    else process.env.TZ = savedTZ
-  }
+  await inTimeZone('America/Chicago', async () => {
+    const dst = await startMockCanvas(0)
+    try {
+      await buildDashboard(new CanvasClient(dst.baseUrl, MOCK_TOKEN), { now: new Date('2026-10-25T15:00:00-05:00') })
+      const request = dst.requests.find((r) => r.startsWith('GET /api/v1/planner/items?'))!
+      const query = new URL(request.slice('GET '.length), dst.baseUrl).searchParams
+      assert.equal(query.get('start_date'), '2026-10-25T05:00:00.000Z', 'midnight on Oct 25, Chicago time')
+      assert.equal(query.get('end_date'), '2026-11-08T06:00:00.000Z', 'midnight on Nov 8, Chicago time')
+      console.log('Daylight saving check passed.')
+    } finally {
+      dst.server.close()
+    }
+  })
 
   if (writeSample) {
     mkdirSync(dirname(SAMPLE_PATH), { recursive: true })
