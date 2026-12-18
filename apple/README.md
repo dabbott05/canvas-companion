@@ -61,6 +61,7 @@ On GitHub, every pull request that changes `apple/` or that sample runs these te
   - `DueRules.swift`: what counts as "due this week" (still open, and due between midnight this morning and the end of the 7th day, counting today as day 1), what shows in "Coming up", and the status badge next to each item. The course cards and the top stat both use it, so they always agree.
   - `DashboardFilter.swift`: which courses and items show, for "Show all" and for picking a course. It counts "due this week" again for the current time, so an older saved dashboard still shows the right numbers.
   - `DashboardCache.swift`: saves the last dashboard on the device and reads it back, for the right Canvas site only.
+  - `GradeEngine.swift`, `GradeDrops.swift`, `GradingScheme.swift`: works out a course grade from its assignments, the way Canvas does: which work counts, drop lowest and drop highest, weighted groups, rounding, and the letter grade. Nothing uses it yet; it's the base for what-if grades (#6) and grade alerts (#37).
   - `CourseColors.swift`, `HTMLText.swift`: course colors, and turning Canvas HTML into plain text.
 - `CanvasCompanion/`: the SwiftUI app.
   - `AppModel.swift`: what's on screen (loading, connect, dashboard, error), plus refresh, connect and disconnect. It shows the saved dashboard first, and the Offline banner when Canvas can't be reached.
