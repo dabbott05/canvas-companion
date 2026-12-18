@@ -7,7 +7,6 @@ import type { AddressInfo } from 'node:net'
 
 export const MOCK_TOKEN = 'mock-token'
 
-
 function at(now: Date, dayOffset: number, hour: number, minute = 0): string {
   const d = new Date(now)
   d.setHours(0, 0, 0, 0)
