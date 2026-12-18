@@ -51,6 +51,7 @@ public struct GradeBook: Sendable, Equatable {
 
     public struct Assignment: Sendable, Equatable, Identifiable {
         public var id: Int
+        public var name: String
         /// 0 when Canvas has none.
         public var pointsPossible: Double
         /// Your score. nil while it isn't graded, or while the grade isn't posted for you to see.
@@ -64,6 +65,7 @@ public struct GradeBook: Sendable, Equatable {
 
         public init(
             id: Int,
+            name: String = "",
             pointsPossible: Double,
             score: Double?,
             excused: Bool = false,
@@ -71,6 +73,7 @@ public struct GradeBook: Sendable, Equatable {
             counts: Bool = true
         ) {
             self.id = id
+            self.name = name
             self.pointsPossible = pointsPossible
             self.score = score
             self.excused = excused

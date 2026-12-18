@@ -172,7 +172,14 @@
       "grade": "A-",
       "gradesHidden": false,
       "weighted": false,
-      "groups": [],
+      "groups": [
+        {
+          "name": "Assignments",
+          "weight": 0,
+          "dropLowest": 0,
+          "dropHighest": 0
+        }
+      ],
       "syllabus": "none",
       "dueThisWeek": 0,
       "missingCount": 0,
