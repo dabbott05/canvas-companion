@@ -7,10 +7,13 @@ let package = Package(
     name: "CanvasKit",
     platforms: [.iOS(.v26), .macOS(.v26)],
     products: [
-        .library(name: "CanvasKit", targets: ["CanvasKit"])
+        .library(name: "CanvasKit", targets: ["CanvasKit"]),
+        // A debug tool for developers, not part of the app: `swift run grade-check`.
+        .executable(name: "grade-check", targets: ["GradeCheckTool"])
     ],
     targets: [
         .target(name: "CanvasKit"),
+        .executableTarget(name: "GradeCheckTool", dependencies: ["CanvasKit"]),
         .testTarget(name: "CanvasKitTests", dependencies: ["CanvasKit"])
     ]
 )

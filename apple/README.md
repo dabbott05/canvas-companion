@@ -48,7 +48,20 @@ They also run from Xcode (⌘U on the CanvasCompanion scheme). They use a stubbe
 
 Some tests read `src/renderer/src/dev/sample-dashboard.json`, the dashboard the TypeScript app writes with `npm run sample:update`. They check that both apps use the same JSON shape and count "due this week" the same way. The SwiftUI previews show that sample too, so rerun `npm run sample:update` after changing what the dashboard shows.
 
-On GitHub, every pull request that changes `apple/` or that sample runs these tests. It then builds the app, unsigned, for the iOS Simulator and the Mac with Xcode 27.2 ([`swift.yml`](../.github/workflows/swift.yml)).
+`MockGradesTests` reads `scripts/mock-grades.json`, the mock Canvas's assignments, scores and grade totals. Canvas's own grade code gives those totals for that data, and the test checks the grade engine does too. If you change a score there, change the total to match.
+
+On GitHub, every pull request that changes `apple/`, that sample or the mock grades runs these tests. It then builds the app, unsigned, for the iOS Simulator and the Mac with Xcode 27.2 ([`swift.yml`](../.github/workflows/swift.yml)).
+
+### Check the grade engine against Canvas
+
+`grade-check` works out every course's grade with the grade engine and compares it with the total Canvas shows you. It only reads from Canvas and never prints your token.
+
+```bash
+cd apple/CanvasKit
+CANVAS_DEV_BASE_URL=https://school.instructure.com CANVAS_DEV_TOKEN=<token> swift run grade-check
+```
+
+With the mock Canvas running, use `http://127.0.0.1:4010` and `mock-token`. For a course that differs, it shows how each assignment group adds up and what was dropped. `--details` shows that for every course. It exits with 1 if any course differs, so it's easy to script. A course can differ for a reason the engine can't see: a teacher can override the final grade, and Canvas then shows that instead. The engine also doesn't handle weighted grading periods (#8) or points-based grading schemes yet, and the check notes courses that use them.
 
 ## How it's put together
 
@@ -61,7 +74,9 @@ On GitHub, every pull request that changes `apple/` or that sample runs these te
   - `DueRules.swift`: what counts as "due this week" (still open, and due between midnight this morning and the end of the 7th day, counting today as day 1), what shows in "Coming up", and the status badge next to each item. The course cards and the top stat both use it, so they always agree.
   - `DashboardFilter.swift`: which courses and items show, for "Show all" and for picking a course. It counts "due this week" again for the current time, so an older saved dashboard still shows the right numbers.
   - `DashboardCache.swift`: saves the last dashboard on the device and reads it back, for the right Canvas site only.
-  - `GradeEngine.swift`, `GradeDrops.swift`, `GradingScheme.swift`: works out a course grade from its assignments, the way Canvas does: which work counts, drop lowest and drop highest, weighted groups, rounding, and the letter grade. Nothing uses it yet; it's the base for what-if grades (#6) and grade alerts (#37).
+  - `GradeEngine.swift`, `GradeDrops.swift`, `GradingScheme.swift`: works out a course grade from its assignments, the way Canvas does: which work counts, drop lowest and drop highest, weighted groups, rounding, and the letter grade. The app doesn't use it yet; it's the base for what-if grades (#6) and grade alerts (#37).
+  - `GradeData.swift`: loads a course's assignment groups, assignments and your submissions from Canvas for the grade engine.
+  - `GradeCheck.swift`: compares the engine's grade with the total Canvas shows, for every course. `Sources/GradeCheckTool` is the `grade-check` command that prints it.
   - `CourseColors.swift`, `HTMLText.swift`: course colors, and turning Canvas HTML into plain text.
 - `CanvasCompanion/`: the SwiftUI app.
   - `AppModel.swift`: what's on screen (loading, connect, dashboard, error), plus refresh, connect and disconnect. It shows the saved dashboard first, and the Offline banner when Canvas can't be reached.

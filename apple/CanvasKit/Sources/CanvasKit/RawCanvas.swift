@@ -30,12 +30,43 @@ struct RawCourse: Decodable, Sendable {
     /// Present when the request includes "favorites": the course is starred in Canvas.
     let isFavorite: Bool?
     let enrollments: [Enrollment]?
+    /// Set when the course uses a grading scheme: 0 for Canvas's default, or the scheme's id.
+    let gradingStandardId: Int?
+    /// Present when the request includes "grading_scheme": the course's scheme, or Canvas's
+    /// default when it doesn't use one (so check `gradingStandardId` first).
+    let gradingScheme: [RawSchemeRow]?
+    let pointsBasedGradingScheme: Bool?
+    /// Present when the request includes "current_grading_period_scores".
+    let hasGradingPeriods: Bool?
+    let hasWeightedGradingPeriods: Bool?
+}
+
+/// A grading scheme row, like ["A-", 0.9]. Canvas sends these as two-item lists, and as
+/// objects with a name and value in some places, so both are read.
+struct RawSchemeRow: Decodable, Sendable {
+    let name: String
+    let value: Double
+
+    private enum Keys: String, CodingKey { case name, value }
+
+    init(from decoder: any Decoder) throws {
+        if var pair = try? decoder.unkeyedContainer() {
+            name = try pair.decode(String.self)
+            value = try pair.decode(Double.self)
+        } else {
+            let object = try decoder.container(keyedBy: Keys.self)
+            name = try object.decode(String.self, forKey: .name)
+            value = try object.decode(Double.self, forKey: .value)
+        }
+    }
 }
 
 struct RawGroup: Decodable, Sendable {
     struct Rules: Decodable, Sendable {
         let dropLowest: Int?
         let dropHighest: Int?
+        /// Assignment ids the drop rules never drop.
+        let neverDrop: [FlexibleID]?
     }
 
     let id: Int
@@ -43,6 +74,27 @@ struct RawGroup: Decodable, Sendable {
     let position: Int?
     let groupWeight: Double?
     let rules: Rules?
+    /// Present when the request includes "assignments".
+    let assignments: [RawAssignment]?
+}
+
+/// An assignment in an assignment group, with your submission when the request includes
+/// "submission".
+struct RawAssignment: Decodable, Sendable {
+    struct Submission: Decodable, Sendable {
+        /// nil until it's graded, and while the grade isn't posted for you to see.
+        let score: Double?
+        let excused: Bool?
+        let workflowState: String?
+    }
+
+    let id: Int
+    let name: String?
+    let pointsPossible: Double?
+    let submissionTypes: [String]?
+    let omitFromFinalGrade: Bool?
+    let published: Bool?
+    let submission: Lenient<Submission>?
 }
 
 struct RawPlannerItem: Decodable, Sendable {
