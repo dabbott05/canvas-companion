@@ -72,7 +72,7 @@ struct DashboardFilterTests {
         // Three days after it was saved, at noon in Chicago.
         let view = saved.filtered(by: DashboardFilter(), now: isoDate("2026-12-12T18:00:00Z"), calendar: chicago)
         #expect(view.due.map(\.id) == ["still open", "handed in today", "next week"])
-        #expect(view.dueThisWeek == 1) // "still open" is past due from an earlier day
+        #expect(view.dueThisWeek == 1) // only "next week": "still open" is from an earlier day
     }
 
     @Test("Show all puts the default courses first, then the rest")
