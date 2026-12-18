@@ -13,6 +13,11 @@ struct CourseCard: View {
     let onSelect: () -> Void
 
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// At the accessibility text sizes the card is full width, and its text wraps instead of
+    /// being cut to a few letters.
+    private var isLargeText: Bool { typeSize.isAccessibilitySize }
 
     private var weightedGroups: [GradeGroup] {
         course.groups.filter { ($0.weight ?? 0) > 0 }
@@ -56,58 +61,95 @@ struct CourseCard: View {
         .accessibilityAction(.default, onSelect)
     }
 
+    @ViewBuilder
     private var header: some View {
-        HStack(alignment: .top, spacing: 8) {
+        if isLargeText {
+            // The button beside the term, so the name gets the card's whole width.
             VStack(alignment: .leading, spacing: 2) {
-                Group {
-                    if let note {
-                        Text("\(subtitle.uppercased()) · \(Text(note).foregroundStyle(.orange))")
-                    } else {
-                        Text(subtitle.uppercased())
-                    }
+                HStack(alignment: .top, spacing: 8) {
+                    termLine
+                    Spacer(minLength: 0)
+                    openButton
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                Text(course.name)
-                    .font(.headline)
-                    .lineLimit(1)
-                    .help(course.name)
+                courseName
             }
-            Spacer(minLength: 0)
-            Button {
-                openURL(course.url)
-            } label: {
-                Image(systemName: "arrow.up.right.square")
-                    .imageScale(.large)
-                    .foregroundStyle(.secondary)
+        } else {
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    termLine
+                    courseName
+                }
+                Spacer(minLength: 0)
+                openButton
             }
-            .buttonStyle(.borderless)
-            .help("Open in Canvas")
-            .accessibilityLabel("Open \(course.name) in Canvas")
         }
     }
 
-    private var grade: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            if let score = course.score {
-                Text(Format.score(score))
-                    .font(.title.weight(.semibold).monospacedDigit())
-                if let letter = course.grade {
-                    Text(letter)
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 1)
-                        .foregroundStyle(color.mix(with: .primary, by: 0.3))
-                        .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 6))
-                }
+    private var termLine: some View {
+        Group {
+            if let note {
+                Text("\(subtitle.uppercased()) · \(Text(note).foregroundStyle(.orange))")
             } else {
-                Text(course.gradesHidden ? "Grade hidden by instructor" : "No grades yet")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                Text(subtitle.uppercased())
             }
         }
-        .frame(minHeight: 34, alignment: .leading)
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .lineLimit(isLargeText ? nil : 1)
+    }
+
+    private var courseName: some View {
+        Text(course.name)
+            .font(.headline)
+            .lineLimit(isLargeText ? nil : 1)
+            .help(course.name)
+    }
+
+    private var openButton: some View {
+        Button {
+            openURL(course.url)
+        } label: {
+            Image(systemName: "arrow.up.right.square")
+                .imageScale(.large)
+                .foregroundStyle(.secondary)
+        }
+        .buttonStyle(.borderless)
+        .help("Open in Canvas")
+        .accessibilityLabel("Open \(course.name) in Canvas")
+    }
+
+    @ViewBuilder
+    private var grade: some View {
+        if let score = course.score {
+            // The letter goes under the score when both don't fit on one line.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) { scoreText(score); letterBadge }
+                VStack(alignment: .leading, spacing: 4) { scoreText(score); letterBadge }
+            }
+            .frame(minHeight: 34, alignment: .leading)
+        } else {
+            Text(course.gradesHidden ? "Grade hidden by instructor" : "No grades yet")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .frame(minHeight: 34, alignment: .leading)
+        }
+    }
+
+    private func scoreText(_ score: Double) -> some View {
+        Text(Format.score(score))
+            .font(.title.weight(.semibold).monospacedDigit())
+    }
+
+    @ViewBuilder
+    private var letterBadge: some View {
+        if let letter = course.grade {
+            Text(letter)
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 1)
+                .foregroundStyle(color.mix(with: .primary, by: 0.3))
+                .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 6))
+        }
     }
 
     @ViewBuilder
@@ -117,12 +159,22 @@ struct CourseCard: View {
                 WeightBar(weights: weightedGroups.map { $0.weight ?? 0 }, color: color)
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(Array(weightedGroups.enumerated()), id: \.offset) { _, group in
-                        HStack(spacing: 8) {
-                            Text(group.name).lineLimit(1)
-                            Spacer(minLength: 4)
-                            Text(weightText(group)).foregroundStyle(.secondary).monospacedDigit()
+                        if isLargeText {
+                            // The weight under the name, so neither is squeezed.
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(group.name)
+                                Text(weightText(group)).foregroundStyle(.secondary).monospacedDigit()
+                            }
+                            .font(.caption)
+                            .padding(.bottom, 4)
+                        } else {
+                            HStack(spacing: 8) {
+                                Text(group.name).lineLimit(1)
+                                Spacer(minLength: 4)
+                                Text(weightText(group)).foregroundStyle(.secondary).monospacedDigit()
+                            }
+                            .font(.caption)
                         }
-                        .font(.caption)
                     }
                 }
             }
@@ -139,25 +191,43 @@ struct CourseCard: View {
         return group.dropLowest > 0 ? "\(percent) · drops \(group.dropLowest) lowest" : percent
     }
 
+    @ViewBuilder
     private var footer: some View {
-        HStack(spacing: 10) {
-            Chip(
-                course.syllabus == .text ? "Syllabus page" : course.syllabus == .file ? "Syllabus file" : "No syllabus page",
-                tone: course.syllabus == .none ? .muted : .ok
-            )
-            Spacer(minLength: 0)
-            if course.dueThisWeek > 0 {
-                Text("\(course.dueThisWeek) due")
-                    .foregroundStyle(.secondary)
-                    .help("Due in the next 7 days")
-                    .accessibilityLabel("\(course.dueThisWeek) due in the next 7 days")
+        if isLargeText {
+            VStack(alignment: .leading, spacing: 6) {
+                syllabusChip
+                HStack(spacing: 10) { counts }
             }
-            if course.missingCount > 0 {
-                Text("\(course.missingCount) missing").foregroundStyle(.red)
+            .font(.caption)
+        } else {
+            HStack(spacing: 10) {
+                syllabusChip
+                Spacer(minLength: 0)
+                counts
             }
+            .font(.caption)
+            .lineLimit(1)
         }
-        .font(.caption)
-        .lineLimit(1)
+    }
+
+    private var syllabusChip: some View {
+        Chip(
+            course.syllabus == .text ? "Syllabus page" : course.syllabus == .file ? "Syllabus file" : "No syllabus page",
+            tone: course.syllabus == .none ? .muted : .ok
+        )
+    }
+
+    @ViewBuilder
+    private var counts: some View {
+        if course.dueThisWeek > 0 {
+            Text("\(course.dueThisWeek) due")
+                .foregroundStyle(.secondary)
+                .help("Due in the next 7 days")
+                .accessibilityLabel("\(course.dueThisWeek) due in the next 7 days")
+        }
+        if course.missingCount > 0 {
+            Text("\(course.missingCount) missing").foregroundStyle(.red)
+        }
     }
 }
 

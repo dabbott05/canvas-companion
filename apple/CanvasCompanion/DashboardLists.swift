@@ -63,30 +63,58 @@ private struct DueRow: View {
     let compact: Bool
     let color: Color
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         LinkRow(url: item.url) {
-            HStack(spacing: 10) {
-                CourseDot(color: color)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(item.title)
-                        .fontWeight(.medium)
-                        .foregroundStyle(item.isOpen ? .primary : .secondary)
-                        .lineLimit(1)
-                    Text([item.kind.label, showCourse ? item.courseName : nil, Format.points(item.points)].compactMap { $0 }.joined(separator: " · "))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 8)
-                if compact {
-                    VStack(alignment: .trailing, spacing: 3) {
-                        time
-                        badge
+            if typeSize.isAccessibilitySize {
+                // The time and status under the title, so the title keeps the whole width.
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    CourseDot(color: color).alignedToFirstLine()
+                    VStack(alignment: .leading, spacing: 2) {
+                        title
+                        meta
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 8) { time; badge }
+                            VStack(alignment: .leading, spacing: 4) { time; badge }
+                        }
                     }
-                } else {
-                    badge
-                    time.frame(minWidth: 60, alignment: .trailing)
+                    Spacer(minLength: 0)
                 }
+            } else {
+                row
+            }
+        }
+    }
+
+    private var title: some View {
+        Text(item.title)
+            .fontWeight(.medium)
+            .foregroundStyle(item.isOpen ? .primary : .secondary)
+    }
+
+    private var meta: some View {
+        Text([item.kind.label, showCourse ? item.courseName : nil, Format.points(item.points)].compactMap { $0 }.joined(separator: " · "))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+    }
+
+    private var row: some View {
+        HStack(spacing: 10) {
+            CourseDot(color: color)
+            VStack(alignment: .leading, spacing: 1) {
+                title.lineLimit(1)
+                meta.lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            if compact {
+                VStack(alignment: .trailing, spacing: 3) {
+                    time
+                    badge
+                }
+            } else {
+                badge
+                time.frame(minWidth: 60, alignment: .trailing)
             }
         }
     }
@@ -110,18 +138,22 @@ struct MissingList: View {
     let showCourse: Bool
     let colors: CoursePalette
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
+        // At the accessibility text sizes nothing is cut short: rows grow instead.
+        let lines: Int? = typeSize.isAccessibilitySize ? nil : 1
         if items.isEmpty {
             EmptyText("Nothing missing. Nice.")
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(items) { item in
                     LinkRow(url: item.url) {
-                        HStack(spacing: 10) {
-                            CourseDot(color: colors(item.courseID))
+                        HStack(alignment: lines == nil ? .firstTextBaseline : .center, spacing: 10) {
+                            CourseDot(color: colors(item.courseID)).alignedToFirstLine()
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(item.title).fontWeight(.medium).lineLimit(1)
-                                Text(meta(item)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                Text(item.title).fontWeight(.medium).lineLimit(lines)
+                                Text(meta(item)).font(.caption).foregroundStyle(.secondary).lineLimit(lines)
                             }
                             Spacer(minLength: 0)
                         }
@@ -143,23 +175,27 @@ struct AnnouncementList: View {
     let showCourse: Bool
     let colors: CoursePalette
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
+        // At the accessibility text sizes nothing is cut short: rows grow instead.
+        let lines: Int? = typeSize.isAccessibilitySize ? nil : 1
         if items.isEmpty {
             EmptyText("No announcements in the last two weeks.")
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(items) { item in
                     LinkRow(url: item.url) {
-                        HStack(alignment: .top, spacing: 10) {
-                            CourseDot(color: colors(item.courseID)).padding(.top, 5)
+                        HStack(alignment: lines == nil ? .firstTextBaseline : .top, spacing: 10) {
+                            CourseDot(color: colors(item.courseID)).alignedToFirstLine().padding(.top, lines == nil ? 0 : 5)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(item.title).fontWeight(.medium).lineLimit(1)
-                                Text(meta(item)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                Text(item.title).fontWeight(.medium).lineLimit(lines)
+                                Text(meta(item)).font(.caption).foregroundStyle(.secondary).lineLimit(lines)
                                 if !item.snippet.isEmpty {
                                     Text(item.snippet)
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
-                                        .lineLimit(2)
+                                        .lineLimit(lines == nil ? 4 : 2) // a preview, so still cut short
                                         .padding(.top, 2)
                                 }
                             }
@@ -220,5 +256,13 @@ private struct RowButtonStyle: ButtonStyle {
                 Color.secondary.opacity(configuration.isPressed ? 0.16 : isHovering ? 0.08 : 0),
                 in: RoundedRectangle(cornerRadius: 8)
             )
+    }
+}
+
+private extension CourseDot {
+    /// In a row aligned on the first line of text, sits the dot beside that line instead of on
+    /// its baseline. Has no effect in a centered row.
+    func alignedToFirstLine() -> some View {
+        alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }
     }
 }
