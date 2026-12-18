@@ -140,13 +140,15 @@ struct GradeEngineTests {
         #expect(pointsCourse(gradeGroup(1, work(1, nil, of: 10))).grade(.final).percent == 0)
     }
 
-    @Test("Rounds half up to 2 places, as Canvas's server does: weighted in decimals, points in floating point")
+    @Test("Rounds half up to 2 places in decimals, as Canvas does")
     func rounding() {
-        // 17.999 of 20 is 89.995%. The server works weighted grades out in decimals, so that
-        // rounds up to 90. It works points out in floating point, where it's 89.99499999999999.
+        // 17.999 of 20 is exactly 89.995%, which rounds up to 90 (an A-, not a B+). In
+        // floating point it would be 89.99499999999999 and round down to 89.99.
         let group = gradeGroup(1, weight: 100, work(1, 17.999, of: 20))
         #expect(weightedCourse(group).grade().percent == 90)
-        #expect(pointsCourse(group).grade().percent == 89.99)
+        #expect(pointsCourse(group).grade().percent == 90)
+        #expect(pointsCourse(group).grade().groups[0].percent == 90)
+        #expect(pointsCourse(gradeGroup(1, work(1, 7.125, of: 100))).grade().percent == 7.13)
         #expect(GradingScheme.canvasDefault.letter(for: 90) == "A-")
         #expect(GradingScheme.canvasDefault.letter(for: 89.99) == "B+")
 

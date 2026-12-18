@@ -94,8 +94,64 @@ struct GradeDropsTests {
         #expect(grade.groups[0].percent == nil)
     }
 
-    @Test("Matches trying every choice, on many made-up groups")
+    @Test("With 0-point work, Canvas can keep a 0-point assignment over better work")
+    func zeroPointKept() {
+        // Keeping 8/16 would leave 50%. Canvas's search keeps the 0/0, so the group has no grade.
+        let grade = pointsCourse(gradeGroup(1, dropLowest: 2, work(1, 0, of: 0), work(2, 2, of: 20), work(3, 8, of: 16))).grade()
+        #expect(grade.dropped == [2, 3])
+        #expect(grade.percent == nil)
+    }
+
+    @Test("Drop highest with 0-point work: Canvas keeps the work worth points")
+    func zeroPointDropHighest() {
+        let grade = pointsCourse(gradeGroup(1, dropHighest: 1, work(1, 9, of: 100), work(2, 0, of: 0))).grade()
+        #expect(grade.dropped == [2])
+        #expect(grade.percent == 9)
+    }
+
+    @Test("With 0-point work, Canvas's search can stop short of the best choice")
+    func searchStopsShort() {
+        // Keeping 1.5/0 next to the never-dropped 4/2.5 would make 220%. Canvas's search only
+        // looks up to about 104% here, so it keeps 7/5: 11/7.5, 146.67%.
+        let grade = pointsCourse(gradeGroup(1, dropLowest: 2, neverDrop: [4], work(1, 1.5, of: 0), work(2, 17, of: 33.3), work(3, 7, of: 5), work(4, 4, of: 2.5))).grade()
+        #expect(grade.dropped == [1, 2])
+        #expect(grade.percent == 146.67)
+    }
+
+    @Test("Exact ties keep the earlier assignment, which can change a points total")
+    func exactTie() {
+        // 80/100 and 4/5 are both 80%, so the group is 80% either way, but the course total isn't.
+        let bigFirst = pointsCourse(gradeGroup(1, dropLowest: 1, work(1, 80, of: 100), work(2, 4, of: 5)), gradeGroup(2, work(3, 10, of: 10))).grade()
+        #expect(bigFirst.dropped == [2])
+        #expect(bigFirst.percent == 81.82) // 90 of 110
+        let smallFirst = pointsCourse(gradeGroup(1, dropLowest: 1, work(1, 4, of: 5), work(2, 80, of: 100)), gradeGroup(2, work(3, 10, of: 10))).grade()
+        #expect(smallFirst.dropped == [2])
+        #expect(smallFirst.percent == 93.33) // 14 of 15
+    }
+
+    @Test("Drop highest: ties keep the order the drop lowest step ranked the work in")
+    func tieAfterFirstStep() {
+        // Once drop lowest takes out 4.5/17.5, Canvas's search sees 0/0 and 103.5/100 as tied
+        // for drop highest, and keeps 103.5/100, which the first step ranked higher.
+        let grade = pointsCourse(gradeGroup(1, dropLowest: 1, dropHighest: 1, work(1, 0, of: 0), work(2, 4.5, of: 17.5), work(3, 103.5, of: 100))).grade()
+        #expect(grade.dropped == [1, 2])
+        #expect(grade.percent == 103.5)
+    }
+
+    @Test("Never-drop 0-point work can count twice, as in Canvas")
+    func neverDropCountedTwice() {
+        // Only 0/10 is worth points, and drop lowest takes it out. Choosing what drop highest
+        // keeps from what's left, Canvas picks the never-dropped 5/0 too, so its 5 points count
+        // twice.
+        let grade = pointsCourse(gradeGroup(1, dropLowest: 1, dropHighest: 1, neverDrop: [9], work(1, 3, of: 0), work(2, 0, of: 10), work(3, 2, of: 0), work(9, 5, of: 0))).grade()
+        #expect(grade.dropped == [1, 2, 3])
+        #expect(grade.groups[0].score == 10)
+    }
+
+    @Test("Finds the best choice when every assignment is worth points, on many made-up groups")
     func matchesEveryChoice() {
+        // Canvas's search, and so this one, only promises the best choice when every assignment
+        // is worth points. The tests above cover what happens with 0-point work.
         // A simple generator, so failures repeat.
         var seed: UInt64 = 0x2545_F491_4F6C_DD1D
         func next(_ range: Int) -> Int {
@@ -105,7 +161,7 @@ struct GradeDropsTests {
         for _ in 0..<2000 {
             let count = 2 + next(6)
             let work = (0..<count).map { i in
-                let possible = Double([0, 1, 5, 10, 20, 100][next(6)])
+                let possible = Double([1, 5, 10, 20, 100][next(5)])
                 return ScoredWork(id: i + 1, score: Double(next(Int(possible) + 3)), possible: possible)
             }
             let neverDrop: Set<Int> = next(3) == 0 ? [1] : []
@@ -120,10 +176,10 @@ struct GradeDropsTests {
     }
 }
 
-/// Points over possible, with extra credit alone counting as the most, for comparing choices.
+/// Points over possible, for comparing choices.
 private func ratio(_ work: [ScoredWork]) -> Double {
     let score = work.reduce(0) { $0 + $1.score }, possible = work.reduce(0) { $0 + $1.possible }
-    return possible > 0 ? (score / possible * 1e9).rounded() / 1e9 : (score > 0 ? .infinity : 0)
+    return (score / possible * 1e9).rounded() / 1e9
 }
 
 /// The best grade after dropping the lowest, then the worst after dropping the highest, found by
@@ -137,11 +193,6 @@ private func bruteForce(_ work: [ScoredWork], dropLowest: Int, dropHighest: Int,
     guard !droppable.isEmpty else { return [ratio(fixed)] }
     let lowest = min(dropLowest, droppable.count - 1)
     let highest = lowest + dropHighest >= droppable.count ? 0 : dropHighest
-    guard (fixed + droppable).contains(where: { $0.possible > 0 }) else {
-        // Extra credit only: by score.
-        let byScore = droppable.sorted { ($0.score, $0.id) < ($1.score, $1.id) }
-        return [ratio(Array(byScore.suffix(droppable.count - lowest).prefix(droppable.count - lowest - highest)) + fixed)]
-    }
     func subsets(_ items: [ScoredWork], of size: Int) -> [[ScoredWork]] {
         guard size > 0 else { return [[]] }
         guard let first = items.first else { return [] }

@@ -118,7 +118,7 @@ extension GradeBook {
                 id: sum.id,
                 score: sum.score.double,
                 possible: sum.possible.double,
-                percent: sum.possible > 0 ? canvasRounded(sum.score.double / sum.possible.double * 100) : nil,
+                percent: Self.percent(sum.score, of: sum.possible),
                 dropped: sum.dropped
             )
         }
@@ -140,13 +140,17 @@ extension GradeBook {
         return canvasRounded(total.double)
     }
 
-    /// Points earned over points possible. Canvas's server works this out in floating point,
-    /// not decimals, and so does this: 17.999 out of 20 is 89.99 here, but 90 in a weighted course.
+    /// Points earned over points possible, across every group.
     private static func pointsPercent(_ sums: [GroupSum]) -> Double? {
-        let score = sums.reduce(Decimal(0)) { $0 + $1.score }.double
-        let possible = sums.reduce(Decimal(0)) { $0 + $1.possible }.double
+        percent(sums.reduce(Decimal(0)) { $0 + $1.score }, of: sums.reduce(Decimal(0)) { $0 + $1.possible })
+    }
+
+    /// A score as a percent of the points possible, in decimals, rounded half up to 2 places:
+    /// 17.999 out of 20 is 89.995%, which rounds to 90. Canvas's server turns the score into a
+    /// floating-point number on the way, which can only matter past about 15 digits.
+    private static func percent(_ score: Decimal, of possible: Decimal) -> Double? {
         guard possible > 0 else { return nil }
-        return canvasRounded(score / possible * 100)
+        return (Decimal(written: score.double) / possible * 100).rounded(places: 2).double
     }
 }
 
@@ -189,8 +193,9 @@ private func finiteOrZero(_ value: Double) -> Double {
     value.isFinite ? value : 0
 }
 
-/// Rounds to 2 places the way Canvas's server does (Ruby's `Float#round`): half up, on the
-/// number as it's written. So 89.995 rounds to 90, but 89.99499999999999 rounds to 89.99.
+/// Rounds to 2 places the way Canvas's server rounds a weighted total (Ruby's `Float#round`):
+/// half up, on the number as it's written. So 89.995 rounds to 90, but 89.99499999999999
+/// rounds to 89.99.
 func canvasRounded(_ value: Double, places: Int = 2) -> Double {
     guard value.isFinite else { return value }
     return Decimal(written: value).rounded(places: places).double
