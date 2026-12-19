@@ -10,7 +10,9 @@ struct CourseCard: View {
     let note: String?
     let isSelected: Bool
     let isDimmed: Bool
-    let onSelect: () -> Void
+    let onOpen: () -> Void
+    /// Shows only this course's work on the dashboard, or everything again.
+    let onFilter: () -> Void
 
     @Environment(\.openURL) private var openURL
 
@@ -23,6 +25,8 @@ struct CourseCard: View {
         if !course.code.isEmpty && !course.name.contains(course.code) { return course.code }
         return course.term ?? course.code
     }
+
+    private var filterLabel: String { isSelected ? "Show all courses' work" : "Show only this course's work" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -47,13 +51,18 @@ struct CourseCard: View {
         .shadow(color: .black.opacity(0.05), radius: 2, y: 1)
         .opacity(isDimmed ? 0.55 : 1)
         .contentShape(RoundedRectangle(cornerRadius: 12))
-        .onTapGesture(perform: onSelect)
+        .onTapGesture(perform: onOpen)
+        .contextMenu {
+            Button("Open course", systemImage: "book", action: onOpen)
+            Button(filterLabel, systemImage: "line.3.horizontal.decrease", action: onFilter)
+        }
         .animation(.snappy(duration: 0.2), value: isSelected)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(course.name)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityHint(isSelected ? "Shows all courses again" : "Shows only this course's work below")
-        .accessibilityAction(.default, onSelect)
+        .accessibilityHint("Opens the course")
+        .accessibilityAction(.default, onOpen)
+        .accessibilityAction(named: filterLabel, onFilter)
     }
 
     private var header: some View {

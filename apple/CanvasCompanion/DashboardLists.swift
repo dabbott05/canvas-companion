@@ -184,8 +184,10 @@ struct AnnouncementList: View {
 
 /// A list row that opens its link in the browser (or the Canvas app), with a highlight
 /// on hover and press. Rows without a link, like your own to-dos, are plain.
-private struct LinkRow<Content: View>: View {
+struct LinkRow<Content: View>: View {
     let url: URL?
+    /// What VoiceOver says the row does.
+    var hint = "Opens in Canvas"
     @ViewBuilder let content: Content
 
     @Environment(\.openURL) private var openURL
@@ -200,7 +202,7 @@ private struct LinkRow<Content: View>: View {
             }
             .buttonStyle(RowButtonStyle(isHovering: isHovering))
             .onHover { isHovering = $0 }
-            .accessibilityHint("Opens in Canvas")
+            .accessibilityHint(hint)
         } else {
             padded.accessibilityElement(children: .combine)
         }

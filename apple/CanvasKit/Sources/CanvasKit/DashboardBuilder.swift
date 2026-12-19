@@ -162,16 +162,7 @@ struct DashboardBuilder: Sendable {
         let announcements = sortedNewestFirst(
             rawAnnouncements.map { item in
                 let courseID = item.contextCode?.wholeMatch(of: /course_(\d+)/).flatMap { Int($0.output.1) }
-                return Announcement(
-                    id: item.id,
-                    title: item.title,
-                    courseID: courseID,
-                    courseName: courseID.flatMap { courseNames[$0] } ?? "",
-                    postedAt: parseCanvasDate(item.postedAt),
-                    author: item.author?.displayName ?? item.userName,
-                    snippet: truncate(stripHTML(item.message), to: 220),
-                    url: absolute(item.htmlUrl) ?? client.baseURL
-                )
+                return client.announcement(from: item, courseID: courseID, courseName: courseID.flatMap { courseNames[$0] } ?? "")
             },
             by: { $0.postedAt }
         )
@@ -253,14 +244,31 @@ struct DashboardBuilder: Sendable {
         }
     }
 
-    /// A link from Canvas as a full web address on the Canvas site, or nil if it isn't one.
-    private func absolute(_ href: String?) -> URL? {
-        guard let href, !href.isEmpty,
-              let url = URL(string: href, relativeTo: client.baseURL)?.absoluteURL,
-              let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http"
-        else { return nil }
-        return url
+    private func absolute(_ href: String?) -> URL? { canvasLink(href, on: client.baseURL) }
+}
+
+extension CanvasClient {
+    func announcement(from raw: RawAnnouncement, courseID: Int?, courseName: String) -> Announcement {
+        Announcement(
+            id: raw.id,
+            title: raw.title,
+            courseID: courseID,
+            courseName: courseName,
+            postedAt: parseCanvasDate(raw.postedAt),
+            author: raw.author?.displayName ?? raw.userName,
+            snippet: truncate(stripHTML(raw.message), to: 220),
+            url: canvasLink(raw.htmlUrl, on: baseURL) ?? baseURL
+        )
     }
+}
+
+/// A link from Canvas as a full web address, or nil if it isn't one. Links without a site are on `baseURL`.
+func canvasLink(_ href: String?, on baseURL: URL) -> URL? {
+    guard let href, !href.isEmpty,
+          let url = URL(string: href, relativeTo: baseURL)?.absoluteURL,
+          let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http"
+    else { return nil }
+    return url
 }
 
 /// The same query parameter once per value, like Canvas's `include[]=a&include[]=b`.
