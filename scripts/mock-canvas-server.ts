@@ -1,9 +1,11 @@
 // A fake Canvas API with made-up courses, for testing without a real account.
 // It mimics the quirks the app has to handle: pagination, rate limiting, hidden grades,
-// courses you can't open yet, and items that should be filtered out.
+// courses you can't open yet, and items that should be filtered out. The courses'
+// assignments, scores and grade totals are in mock-grades.json.
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import mockGrades from './mock-grades.json'
 
 export const MOCK_TOKEN = 'mock-token'
 
@@ -19,6 +21,21 @@ function at(now: Date, dayOffset: number, hour: number, minute = 0): string {
 
 const SYLLABUS_TEXT = `<h2>Course Syllabus</h2><p>${'Grading is based on exams, quizzes, labs and participation. '.repeat(8)}</p>`
 
+/** A course's assignment groups, grade settings and totals, from mock-grades.json. */
+function gradeData(id: number) {
+  return mockGrades.courses.find((c) => c.id === id)
+}
+
+/** The grade settings and the totals Canvas shows the student, for a course's own fields. */
+function gradeFields(id: number) {
+  const course = gradeData(id)!
+  return {
+    apply_assignment_group_weights: course.apply_assignment_group_weights,
+    grading_standard_id: course.grading_standard_id,
+    enrollments: [{ type: 'student', ...course.enrollment }]
+  }
+}
+
 /** Courses starred in Canvas when the mock runs with `starred: true`. */
 const STARRED = new Set([101, 102, 103, 104])
 
@@ -29,47 +46,42 @@ function fixtures(now: Date) {
       id: 101,
       name: 'BIO 201: Cell Biology',
       course_code: 'BIO 201',
-      apply_assignment_group_weights: true,
       syllabus_body: SYLLABUS_TEXT,
       term: fall,
-      enrollments: [{ type: 'student', computed_current_score: 88.42, computed_current_grade: 'B+' }]
+      ...gradeFields(101)
     },
     {
       id: 102,
       name: 'CHEM 110: General Chemistry',
       course_code: 'CHEM 110',
-      apply_assignment_group_weights: true,
       syllabus_body: '<p>See the <a href="/courses/102/files/555/download">syllabus PDF</a>.</p>',
       term: fall,
-      enrollments: [{ type: 'student', computed_current_score: 81.9, computed_current_grade: 'B-' }]
+      ...gradeFields(102)
     },
     {
       id: 103,
       name: 'ENGL 102: Writing & Argument',
       course_code: 'ENGL 102',
-      apply_assignment_group_weights: false,
       syllabus_body: null,
       term: fall,
-      enrollments: [{ type: 'student', computed_current_score: 93.1, computed_current_grade: 'A' }]
+      ...gradeFields(103)
     },
     {
       id: 104,
       name: 'MATH 241: Calculus III',
       course_code: 'MATH 241',
-      apply_assignment_group_weights: true,
       hide_final_grades: true,
       syllabus_body: SYLLABUS_TEXT,
       term: fall,
-      enrollments: [{ type: 'student' }]
+      ...gradeFields(104)
     },
     {
       id: 105,
       name: 'UNIV 100: First-Year Seminar',
       course_code: 'UNIV 100',
-      apply_assignment_group_weights: false,
       syllabus_body: '<p>Pass/fail seminar.</p>',
       term: fall,
-      enrollments: [{ type: 'student', computed_current_score: null, computed_current_grade: null }]
+      ...gradeFields(105)
     },
     { id: 106, access_restricted_by_date: true },
     {
@@ -77,38 +89,11 @@ function fixtures(now: Date) {
       id: 107,
       name: 'PSYC 101: Intro to Psychology',
       course_code: 'PSYC 101',
-      apply_assignment_group_weights: false,
       syllabus_body: null,
       term: { name: 'Spring 2025', end_at: at(now, -200, 0) },
-      enrollments: [{ type: 'student', computed_current_score: 91.2, computed_current_grade: 'A-' }]
+      ...gradeFields(107)
     }
   ]
-
-  const groups: Record<number, unknown[]> = {
-    101: [
-      { id: 1, name: 'Exams', position: 1, group_weight: 45, rules: {} },
-      { id: 2, name: 'Quizzes', position: 2, group_weight: 20, rules: { drop_lowest: 1 } },
-      { id: 3, name: 'Labs', position: 3, group_weight: 25, rules: {} },
-      { id: 4, name: 'Participation', position: 4, group_weight: 10, rules: {} }
-    ],
-    102: [
-      { id: 5, name: 'Midterms', position: 1, group_weight: 40, rules: {} },
-      { id: 6, name: 'Final Exam', position: 2, group_weight: 25, rules: {} },
-      { id: 7, name: 'Homework', position: 3, group_weight: 20, rules: { drop_lowest: 2 } },
-      { id: 8, name: 'Labs', position: 4, group_weight: 15, rules: {} }
-    ],
-    103: [
-      { id: 9, name: 'Essays', position: 1, group_weight: 0, rules: {} },
-      { id: 10, name: 'Reading Responses', position: 2, group_weight: 0, rules: {} }
-    ],
-    104: [
-      { id: 11, name: 'Exams', position: 1, group_weight: 60, rules: {} },
-      { id: 12, name: 'WebAssign', position: 2, group_weight: 25, rules: {} },
-      { id: 13, name: 'Quizzes', position: 3, group_weight: 15, rules: { drop_lowest: 2 } }
-    ],
-    105: [],
-    107: []
-  }
 
   const sub = (s: Record<string, boolean>) => ({
     submitted: false,
@@ -350,7 +335,7 @@ function fixtures(now: Date) {
     custom_colors: { course_101: '#2E7D32', course_102: '#C2410C', course_103: '#7E3FBF', course_104: '#1D5FC4' }
   }
 
-  return { courses, groups, planner, missing, announcements, tabs, teachers, colors }
+  return { courses, planner, missing, announcements, tabs, teachers, colors }
 }
 
 function send(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) {
@@ -401,11 +386,24 @@ export function startMockCanvas(
     if (path === '/api/v1/users/self/colors') return send(res, 200, data.colors)
     // Pages of 2 regardless of per_page, so pagination always gets exercised.
     if (path === '/api/v1/courses') {
-      // Like Canvas, is_favorite only comes back when the request asks for it.
-      const withFavorites = url.searchParams.getAll('include[]').includes('favorites')
-      const courses = withFavorites
-        ? data.courses.map((c) => ({ ...c, is_favorite: starred && STARRED.has(c.id) }))
-        : data.courses
+      // Like Canvas, these fields only come back when the request asks for them.
+      const includes = url.searchParams.getAll('include[]')
+      const courses = data.courses.map((c) => {
+        const grades = gradeData(c.id)
+        return {
+          ...c,
+          ...(includes.includes('favorites') && { is_favorite: starred && STARRED.has(c.id) }),
+          ...(includes.includes('grading_scheme') &&
+            grades && {
+              // Canvas sends its default scheme for courses that don't use one.
+              grading_scheme:
+                mockGrades.grading_schemes[(grades.grading_scheme ?? 'canvas_default') as keyof typeof mockGrades.grading_schemes],
+              points_based_grading_scheme: false
+            }),
+          ...(includes.includes('current_grading_period_scores') &&
+            grades && { has_grading_periods: false, has_weighted_grading_periods: false })
+        }
+      })
       return paginate(req, res, origin, courses, 2)
     }
 
@@ -417,8 +415,21 @@ export function startMockCanvas(
         res.writeHead(403, { 'Content-Type': 'text/plain' })
         return res.end('403 Forbidden (Rate Limit Exceeded)')
       }
-      const groups = data.groups[id]
-      return groups ? send(res, 200, groups) : send(res, 404, { errors: [{ message: 'not found' }] })
+      const course = gradeData(id)
+      if (!course) return send(res, 404, { errors: [{ message: 'not found' }] })
+      // Assignments, and the student's submission for each, only when the request asks for them.
+      const includes = url.searchParams.getAll('include[]')
+      const groups = course.assignment_groups.map(({ assignments, ...group }) =>
+        includes.includes('assignments')
+          ? {
+              ...group,
+              assignments: assignments.map(({ submission, ...assignment }) =>
+                includes.includes('submission') ? { ...assignment, submission } : assignment
+              )
+            }
+          : group
+      )
+      return send(res, 200, groups)
     }
 
     const tabsMatch = path.match(/^\/api\/v1\/courses\/(\d+)\/tabs$/)

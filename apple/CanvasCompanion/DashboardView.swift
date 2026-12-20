@@ -13,8 +13,12 @@ struct DashboardView: View {
     @State private var selectedCourseID: Int?
     @State private var showingSettings = false
     @State private var width: CGFloat = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var isWide: Bool { width >= 820 }
+    /// The accessibility text sizes: one column everywhere, with nothing side by side that
+    /// would squeeze words into a few letters a line.
+    private var isLargeText: Bool { typeSize.isAccessibilitySize }
+    private var isWide: Bool { width >= 820 && !isLargeText }
     private var padding: CGFloat { isWide ? 24 : 16 }
 
     var body: some View {
@@ -107,10 +111,11 @@ struct DashboardView: View {
 
     @ViewBuilder
     private func stats(_ view: FilteredDashboard, colors: CoursePalette) -> some View {
-        let tiles = HStack(spacing: isWide ? 12 : 8) {
-            StatTile(value: view.dueThisWeek, label: "due in the next 7 days", tone: view.dueThisWeek > 0 ? .accent : nil, compact: !isWide)
-            StatTile(value: view.missing.count, label: "missing", tone: view.missing.isEmpty ? nil : .danger, compact: !isWide)
-            StatTile(value: view.announcements.count, label: "announcements, last 2 weeks", compact: !isWide)
+        let layout = isLargeText ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: isWide ? 12 : 8))
+        let tiles = layout {
+            StatTile(value: view.dueThisWeek, label: "due in the next 7 days", tone: view.dueThisWeek > 0 ? .accent : nil, compact: !isWide, inline: isLargeText)
+            StatTile(value: view.missing.count, label: "missing", tone: view.missing.isEmpty ? nil : .danger, compact: !isWide, inline: isLargeText)
+            StatTile(value: view.announcements.count, label: "announcements, last 2 weeks", compact: !isWide, inline: isLargeText)
         }
         .fixedSize(horizontal: false, vertical: true) // the same height, even when a label wraps
         if let course = view.selectedCourse {
@@ -119,7 +124,7 @@ struct DashboardView: View {
             } label: {
                 HStack(spacing: 8) {
                     CourseDot(color: colors(course.id))
-                    Text("Showing \(course.code.isEmpty ? course.name : course.code)").lineLimit(1)
+                    Text("Showing \(course.code.isEmpty ? course.name : course.code)").lineLimit(isLargeText ? nil : 1)
                     Image(systemName: "xmark").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 }
             }
@@ -139,21 +144,16 @@ struct DashboardView: View {
 
     private func courses(_ view: FilteredDashboard, colors: CoursePalette) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("Courses").font(.title3.weight(.semibold))
-                Text(showAllCourses ? "All active courses" : data.courseSelection == .starred ? "Starred in Canvas" : "Current courses")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Spacer(minLength: 0)
-                if view.hiddenCourseCount > 0 {
-                    Button(showAllCourses
-                        ? (data.courseSelection == .starred ? "Show starred only" : "Show current only")
-                        : "Show all \(data.courses.count)"
-                    ) {
-                        withAnimation(.snappy) { showAllCourses.toggle() }
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+            // On one line when it fits; otherwise the button goes underneath, so no word is split.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    coursesTitle
+                    Spacer(minLength: 0)
+                    showAllButton(view)
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    coursesTitle
+                    showAllButton(view)
                 }
             }
 
@@ -161,6 +161,10 @@ struct DashboardView: View {
                 EmptyText("No active courses found for this account.")
             } else if view.courses.isEmpty {
                 EmptyText("No courses to show. Star the ones you're taking in Canvas, or show all courses.")
+            } else if isLargeText {
+                VStack(spacing: 12) {
+                    ForEach(view.courses) { card($0, view: view, colors: colors) }
+                }
             } else if isWide {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 14)], alignment: .leading, spacing: 14) {
                     ForEach(view.courses) { card($0, view: view, colors: colors) }
@@ -184,6 +188,37 @@ struct DashboardView: View {
                 Text("Tap a course to open it. Touch and hold it to show only its work here.").font(.caption).foregroundStyle(.secondary)
                 #endif
             }
+        }
+    }
+
+    /// "Courses" and which ones are showing, on one line when they fit.
+    private var coursesTitle: some View {
+        let subtitle = Text(showAllCourses ? "All active courses" : data.courseSelection == .starred ? "Starred in Canvas" : "Current courses")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text("Courses").font(.title3.weight(.semibold))
+                subtitle
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Courses").font(.title3.weight(.semibold))
+                subtitle
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func showAllButton(_ view: FilteredDashboard) -> some View {
+        if view.hiddenCourseCount > 0 {
+            Button(showAllCourses
+                ? (data.courseSelection == .starred ? "Show starred only" : "Show current only")
+                : "Show all \(data.courses.count)"
+            ) {
+                withAnimation(.snappy) { showAllCourses.toggle() }
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
         }
     }
 

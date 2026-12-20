@@ -272,7 +272,7 @@ func canvasLink(_ href: String?, on baseURL: URL) -> URL? {
 }
 
 /// The same query parameter once per value, like Canvas's `include[]=a&include[]=b`.
-private func repeated(_ name: String, _ values: [String]) -> [URLQueryItem] {
+func repeated(_ name: String, _ values: [String]) -> [URLQueryItem] {
     values.map { URLQueryItem(name: name, value: $0) }
 }
 
