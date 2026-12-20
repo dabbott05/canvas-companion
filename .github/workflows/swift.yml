@@ -8,12 +8,15 @@ on:
       - 'apple/**'
       # SharedSampleTests and the SwiftUI previews read the TypeScript app's sample.
       - 'src/renderer/src/dev/sample-dashboard.json'
+      # MockGradesTests reads the mock Canvas's grades.
+      - 'scripts/mock-grades.json'
       - '.github/workflows/swift.yml'
   push:
     branches: [main]
     paths:
       - 'apple/**'
       - 'src/renderer/src/dev/sample-dashboard.json'
+      - 'scripts/mock-grades.json'
       - '.github/workflows/swift.yml'
   workflow_dispatch:
 
@@ -44,6 +47,11 @@ jobs:
       - name: swift test (CanvasKit)
         working-directory: apple/CanvasKit
         run: swift test
+
+      # The grade-check debug tool isn't part of the app, so build it on its own.
+      - name: Build grade-check
+        working-directory: apple/CanvasKit
+        run: swift build --product grade-check
 
       - name: Install XcodeGen
         run: brew install xcodegen
