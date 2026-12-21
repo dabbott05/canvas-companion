@@ -81,12 +81,56 @@ struct RawGroup: Decodable, Sendable {
 
 /// An assignment in an assignment group, with your submission when the request includes
 /// "submission".
+///
+/// The first fields are what the grade engine needs. The rest are only shown on screen, so
+/// one of those in a shape the app doesn't expect is left out instead of failing the
+/// assignment (and with it the course's grades).
 struct RawAssignment: Decodable, Sendable {
     struct Submission: Decodable, Sendable {
-        /// nil until it's graded, and while the grade isn't posted for you to see.
+        /// nil until it's graded, and while the grade isn't posted for you to see: Canvas
+        /// leaves the score and grade out then, but still says "graded".
         let score: Double?
         let excused: Bool?
         let workflowState: String?
+
+        /// As Canvas shows it: "86", "92%", "A-", "complete".
+        let grade: String?
+        let late: Bool?
+        let missing: Bool?
+        let submittedAt: String?
+        /// When the grade was posted for you to see. nil while it's hidden.
+        let postedAt: String?
+        /// Points the late policy took off. The score already has them taken off.
+        let pointsDeducted: Double?
+        let attempt: Int?
+
+        private enum CodingKeys: String, CodingKey {
+            case score, excused, workflowState, grade, late, missing, submittedAt, postedAt, pointsDeducted, attempt
+        }
+
+        init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            score = try c.decodeIfPresent(Double.self, forKey: .score)
+            excused = try c.decodeIfPresent(Bool.self, forKey: .excused)
+            workflowState = try c.decodeIfPresent(String.self, forKey: .workflowState)
+            grade = c.soft(String.self, forKey: .grade)
+            late = c.soft(Bool.self, forKey: .late)
+            missing = c.soft(Bool.self, forKey: .missing)
+            submittedAt = c.soft(String.self, forKey: .submittedAt)
+            postedAt = c.soft(String.self, forKey: .postedAt)
+            pointsDeducted = c.soft(Double.self, forKey: .pointsDeducted)
+            attempt = c.soft(Int.self, forKey: .attempt)
+        }
+    }
+
+    /// How the class did, when the instructor shows it and your own grade is posted.
+    struct Statistics: Decodable, Sendable {
+        let min: Double?
+        let max: Double?
+        let mean: Double?
+        let median: Double?
+        let lowerQ: Double?
+        let upperQ: Double?
     }
 
     let id: Int
@@ -96,6 +140,111 @@ struct RawAssignment: Decodable, Sendable {
     let omitFromFinalGrade: Bool?
     let published: Bool?
     let submission: Lenient<Submission>?
+
+    let position: Int?
+    let assignmentGroupId: Int?
+    let dueAt: String?
+    let unlockAt: String?
+    let lockAt: String?
+    let htmlUrl: String?
+    /// "points", "percent", "pass_fail", "letter_grade", "gpa_scale" or "not_graded".
+    let gradingType: String?
+    let allowedAttempts: Int?
+    /// Present when the request includes "score_statistics".
+    let scoreStatistics: Statistics?
+    /// Only in the assignment's own request: assignment groups are asked to leave them out.
+    let description: String?
+    let rubric: [RawCriterion]?
+    let rubricSettings: RawRubricSettings?
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, pointsPossible, submissionTypes, omitFromFinalGrade, published, submission
+        case position, assignmentGroupId, dueAt, unlockAt, lockAt, htmlUrl, gradingType, allowedAttempts, scoreStatistics
+        case description, rubric, rubricSettings
+    }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        name = try c.decodeIfPresent(String.self, forKey: .name)
+        pointsPossible = try c.decodeIfPresent(Double.self, forKey: .pointsPossible)
+        submissionTypes = try c.decodeIfPresent([String].self, forKey: .submissionTypes)
+        omitFromFinalGrade = try c.decodeIfPresent(Bool.self, forKey: .omitFromFinalGrade)
+        published = try c.decodeIfPresent(Bool.self, forKey: .published)
+        submission = try c.decodeIfPresent(Lenient<Submission>.self, forKey: .submission)
+        position = c.soft(Int.self, forKey: .position)
+        assignmentGroupId = c.soft(Int.self, forKey: .assignmentGroupId)
+        dueAt = c.soft(String.self, forKey: .dueAt)
+        unlockAt = c.soft(String.self, forKey: .unlockAt)
+        lockAt = c.soft(String.self, forKey: .lockAt)
+        htmlUrl = c.soft(String.self, forKey: .htmlUrl)
+        gradingType = c.soft(String.self, forKey: .gradingType)
+        allowedAttempts = c.soft(Int.self, forKey: .allowedAttempts)
+        scoreStatistics = c.soft(Statistics.self, forKey: .scoreStatistics)
+        description = c.soft(String.self, forKey: .description)
+        rubric = c.soft([RawCriterion].self, forKey: .rubric)
+        rubricSettings = c.soft(RawRubricSettings.self, forKey: .rubricSettings)
+    }
+}
+
+/// One row of a rubric: what's assessed, and the ratings it can get.
+struct RawCriterion: Decodable, Sendable {
+    struct Rating: Decodable, Sendable {
+        let id: FlexibleID?
+        let description: String?
+        let longDescription: String?
+        let points: Double?
+    }
+
+    /// Like "_4521" or "8226_6432". Your rubric marks are keyed by it.
+    let id: FlexibleID
+    let description: String?
+    let longDescription: String?
+    let points: Double?
+    /// The instructor left this row out of the score.
+    let ignoreForScoring: Bool?
+    let ratings: [Rating]?
+}
+
+struct RawRubricSettings: Decodable, Sendable {
+    let title: String?
+    let pointsPossible: Double?
+    let hideScoreTotal: Bool?
+    let hidePoints: Bool?
+}
+
+/// Your submission for one assignment (`.../submissions/self`): the rubric marks and the
+/// comments, which only come in this request.
+struct RawSubmissionDetail: Decodable, Sendable {
+    struct Assessment: Decodable, Sendable {
+        let points: Double?
+        let ratingId: FlexibleID?
+        let comments: String?
+    }
+
+    struct Comment: Decodable, Sendable {
+        struct Author: Decodable, Sendable {
+            let displayName: String?
+        }
+
+        let id: Int
+        let authorName: String?
+        let author: Author?
+        let comment: String?
+        let createdAt: String?
+    }
+
+    /// Keyed by the rubric row's id. Canvas leaves it out while the grade isn't posted.
+    let rubricAssessment: [String: Lenient<Assessment>]?
+    let submissionComments: [Lenient<Comment>]?
+}
+
+extension KeyedDecodingContainer {
+    /// The value, or nil when it's missing or has a shape the app doesn't expect. For fields
+    /// that are only shown, so one odd value can't fail everything around it.
+    func soft<T: Decodable>(_ type: T.Type, forKey key: Key) -> T? {
+        (try? decodeIfPresent(type, forKey: key)) ?? nil
+    }
 }
 
 struct RawPlannerItem: Decodable, Sendable {

@@ -42,6 +42,14 @@ public final class CoursePage {
     public private(set) var latestAnnouncement = CoursePart<Announcement?>()
     public private(set) var isLoading = false
 
+    /// Assignments and grades, for the Assignments and Grades pages. They load when one of
+    /// those first opens, not with the overview.
+    public private(set) var work = CoursePart<CourseWork>()
+    public private(set) var isLoadingWork = false
+    /// Each assignment's own page, once opened.
+    private var assignments: [Int: CoursePart<AssignmentDetails>] = [:]
+    public private(set) var loadingAssignments: Set<Int> = []
+
     private let courseName: String
     private let client: CanvasClient
 
@@ -51,10 +59,16 @@ public final class CoursePage {
         self.client = client
     }
 
-    /// Why something on the page couldn't load, if anything. Parts Canvas refuses don't count.
+    /// Why something on the overview couldn't load, if anything. Parts Canvas refuses don't count.
     public var error: CanvasError? {
         let errors = [tabs.error, teachers.error, latestAnnouncement.error].compactMap { $0 }
         return errors.first(where: \.isUnauthorized) ?? errors.first
+    }
+
+    /// Canvas rejected the token for something on any of the course's pages.
+    public var isUnauthorized: Bool {
+        let errors = [tabs.error, teachers.error, latestAnnouncement.error, work.error] + assignments.values.map(\.error)
+        return errors.contains { $0?.isUnauthorized == true }
     }
 
     /// Loads the page the first time it's opened, and again if something didn't load last time.
@@ -78,6 +92,46 @@ public final class CoursePage {
         self.tabs.finish(await tabs)
         self.teachers.finish(await teachers)
         self.latestAnnouncement.finish(await announcement)
+    }
+
+    /// Loads assignments and grades the first time, and again if they didn't load last time.
+    public func openWork() async {
+        guard !work.isSettled else { return }
+        await loadWork()
+    }
+
+    /// Loads assignments and grades again, keeping what's there until they arrive.
+    public func loadWork() async {
+        guard !isLoadingWork else { return }
+        isLoadingWork = true
+        defer { isLoadingWork = false }
+        let (client, courseID) = (client, courseID)
+        work.finish(await result { () async throws(CanvasError) in try await client.courseWork(courseID: courseID) })
+    }
+
+    /// An assignment's own page, or an empty part before it's opened.
+    public func details(for assignmentID: Int) -> CoursePart<AssignmentDetails> {
+        assignments[assignmentID] ?? CoursePart()
+    }
+
+    /// Loads an assignment's page the first time it's opened, and again if it didn't load.
+    public func openDetails(for assignmentID: Int) async {
+        guard !details(for: assignmentID).isSettled else { return }
+        await loadDetails(for: assignmentID)
+    }
+
+    /// Loads an assignment's page again, keeping what's there until it arrives.
+    public func loadDetails(for assignmentID: Int) async {
+        guard !loadingAssignments.contains(assignmentID) else { return }
+        loadingAssignments.insert(assignmentID)
+        defer { loadingAssignments.remove(assignmentID) }
+        let (client, courseID) = (client, courseID)
+        let loaded = await result { () async throws(CanvasError) in
+            try await client.assignmentDetails(courseID: courseID, assignmentID: assignmentID)
+        }
+        var part = details(for: assignmentID)
+        part.finish(loaded)
+        assignments[assignmentID] = part
     }
 }
 
