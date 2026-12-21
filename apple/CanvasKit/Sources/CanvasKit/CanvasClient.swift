@@ -93,9 +93,10 @@ public struct CanvasClient: Sendable {
 
             let text = String(decoding: data, as: UTF8.self)
             // Canvas throttles with a 403 whose body says "Rate Limit Exceeded"; back off and retry.
-            if response.statusCode == 403,
-               text.range(of: "rate limit", options: .caseInsensitive) != nil,
-               attempt < maxRateLimitRetries {
+            if response.statusCode == 403, text.range(of: "rate limit", options: .caseInsensitive) != nil {
+                guard attempt < maxRateLimitRetries else {
+                    throw .rateLimited
+                }
                 do {
                     try await sleep(.milliseconds(400 * (1 << attempt)))
                 } catch {
@@ -104,7 +105,15 @@ public struct CanvasClient: Sendable {
                 attempt += 1
                 continue
             }
-            throw errorFor(status: response.statusCode, text: text, path: url.path())
+            // Canvas also uses 401 for pages you're not allowed to see. Only a bad token comes with
+            // a WWW-Authenticate header, so without it, and with that message, it's a refusal.
+            var status = response.statusCode
+            if status == 401,
+               response.value(forHTTPHeaderField: "WWW-Authenticate") == nil,
+               canvasMessage(text)?.range(of: "not authorized", options: .caseInsensitive) != nil {
+                status = 403
+            }
+            throw errorFor(status: status, text: text, path: url.path())
         }
     }
 

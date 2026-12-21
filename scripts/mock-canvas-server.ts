@@ -276,11 +276,65 @@ function fixtures(now: Date) {
     }
   ]
 
+  // Each course's navigation, and who teaches it. Instructors hide tabs, rename them and add links.
+  const tab = (courseId: number, id: string, label: string, position: number, more: Record<string, unknown> = {}) => ({
+    id,
+    label,
+    html_url: id === 'home' ? `/courses/${courseId}` : `/courses/${courseId}/${id}`,
+    position,
+    visibility: 'public',
+    type: 'internal',
+    ...more
+  })
+  const tabs: Record<number, unknown[]> = {
+    101: [
+      tab(101, 'home', 'Home', 1),
+      tab(101, 'announcements', 'Announcements', 2),
+      tab(101, 'syllabus', 'Syllabus', 3),
+      tab(101, 'modules', 'Weekly Plan', 4),
+      tab(101, 'assignments', 'Assignments', 5),
+      tab(101, 'quizzes', 'Quizzes', 6),
+      tab(101, 'grades', 'Grades', 7),
+      tab(101, 'people', 'People', 8),
+      tab(101, 'files', 'Files', 9, { hidden: true }),
+      tab(101, 'context_external_tool_4', 'Lecture Recordings', 10, {
+        type: 'external',
+        html_url: '/courses/101/external_tools/4'
+      })
+    ],
+    102: [
+      tab(102, 'home', 'Home', 1),
+      tab(102, 'assignments', 'Assignments', 2),
+      tab(102, 'discussions', 'Discussions', 3, { html_url: '/courses/102/discussion_topics' }),
+      tab(102, 'grades', 'Grades', 4),
+      tab(102, 'pages', 'Pages', 5, { html_url: '/courses/102/wiki' }),
+      tab(102, 'files', 'Files', 6)
+    ],
+    103: [tab(103, 'home', 'Home', 1), tab(103, 'assignments', 'Assignments', 2), tab(103, 'grades', 'Grades', 3)],
+    104: [tab(104, 'home', 'Home', 1), tab(104, 'syllabus', 'Syllabus', 2), tab(104, 'assignments', 'Assignments', 3)],
+    107: [tab(107, 'home', 'Home', 1), tab(107, 'grades', 'Grades', 2)]
+    // Not 105: Canvas answers 404 for its tabs.
+  }
+
+  const person = (id: number, name: string, type: string) => ({ id, name, enrollments: [{ type }] })
+  const teachers: Record<number, unknown[]> = {
+    101: [
+      person(23, 'Priya Nair', 'TaEnrollment'),
+      person(21, 'Elena Rivera', 'TeacherEnrollment'),
+      person(22, 'Marcus Bell', 'TaEnrollment')
+    ],
+    102: [person(24, 'Chidi Okafor', 'TeacherEnrollment')],
+    103: [person(25, 'Lin Chen', 'TeacherEnrollment')],
+    105: [person(26, 'Dana Whitfield', 'TeacherEnrollment')],
+    107: [person(27, 'Robin Castellanos', 'TeacherEnrollment')]
+    // Not 104: Canvas won't let students see who's in it.
+  }
+
   const colors = {
     custom_colors: { course_101: '#2E7D32', course_102: '#C2410C', course_103: '#7E3FBF', course_104: '#1D5FC4' }
   }
 
-  return { courses, planner, missing, announcements, colors }
+  return { courses, planner, missing, announcements, tabs, teachers, colors }
 }
 
 function send(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) {
@@ -320,7 +374,8 @@ export function startMockCanvas(
     requests.push(`${req.method} ${url.pathname}${url.search}`)
 
     if (req.headers.authorization !== `Bearer ${MOCK_TOKEN}`) {
-      return send(res, 401, { errors: [{ message: 'Invalid access token.' }] })
+      // Canvas sends this header only for a bad token, not for pages you aren't allowed to see.
+      return send(res, 401, { errors: [{ message: 'Invalid access token.' }] }, { 'WWW-Authenticate': 'Bearer realm="canvas-lms"' })
     }
 
     const data = fixtures(new Date())
@@ -376,6 +431,20 @@ export function startMockCanvas(
       return send(res, 200, groups)
     }
 
+    const tabsMatch = path.match(/^\/api\/v1\/courses\/(\d+)\/tabs$/)
+    if (tabsMatch) {
+      const tabs = data.tabs[Number(tabsMatch[1])]
+      return tabs ? paginate(req, res, origin, tabs, 4) : send(res, 404, { errors: [{ message: 'not found' }] })
+    }
+
+    const usersMatch = path.match(/^\/api\/v1\/courses\/(\d+)\/users$/)
+    if (usersMatch) {
+      const teachers = data.teachers[Number(usersMatch[1])]
+      return teachers
+        ? paginate(req, res, origin, teachers, 2)
+        : send(res, 403, { status: 'unauthorized', errors: [{ message: 'user not authorized to perform that action' }] })
+    }
+
     if (path === '/api/v1/planner/items') {
       const start = Date.parse(url.searchParams.get('start_date') ?? '')
       const end = Date.parse(url.searchParams.get('end_date') ?? '')
@@ -397,6 +466,11 @@ export function startMockCanvas(
       const items = data.announcements
         .filter((a) => codes.includes(a.context_code))
         .filter((a) => !Number.isFinite(start) || Date.parse(a.posted_at) >= start)
+        .filter((a, _, all) => {
+          if (url.searchParams.get('latest_only') !== 'true') return true
+          const sameCourse = all.filter((other) => other.context_code === a.context_code)
+          return sameCourse.every((other) => other.posted_at <= a.posted_at)
+        })
         .map((a) => ({ ...a, html_url: `${origin}/courses/${a.context_code.slice(7)}/discussion_topics/${a.id}` }))
       return send(res, 200, items)
     }

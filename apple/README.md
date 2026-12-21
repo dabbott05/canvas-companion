@@ -2,6 +2,8 @@
 
 The native SwiftUI version of Canvas Companion (see #24). One app target builds for iOS 26+ and macOS 26+. It has the same dashboard as the Electron app in the repo root: your courses with grades and category weights, what's due in the next two weeks, missing work, and recent announcements. Wide windows (iPad, Mac) get a course grid and two columns; on iPhone it's one column, with the courses in a row you swipe through.
 
+Tap a course to open its page: the grade, what's next, the latest announcement, who teaches it, and the sections the course has turned on in Canvas. The sections open in Canvas for now (#36 to #39 bring them into the app). To see only one course's work on the dashboard, touch and hold its card, or right-click it on a Mac.
+
 ## Run it
 
 You need Xcode 26 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
@@ -73,6 +75,8 @@ With the mock Canvas running, use `http://127.0.0.1:4010` and `mock-token`. For 
   - `DashboardBuilder.swift`: fetches courses, grades, weights, planner items, missing work and announcements, and shapes them into the dashboard. A section that fails shows a warning instead of hiding everything. `RawCanvas.swift` has the Canvas response types it reads.
   - `DueRules.swift`: what counts as "due this week" (still open, and due between midnight this morning and the end of the 7th day, counting today as day 1), what shows in "Coming up", and the status badge next to each item. The course cards and the top stat both use it, so they always agree.
   - `DashboardFilter.swift`: which courses and items show, for "Show all" and for picking a course. It counts "due this week" again for the current time, so an older saved dashboard still shows the right numbers.
+  - `CourseDetails.swift`: what the course page loads from Canvas: the course's tabs (without the ones an instructor hid), instructors and TAs, and the latest announcement.
+  - `CoursePage.swift`: one course's page. Each part loads on its own, so one that Canvas refuses says "Not available for this course" and the rest still shows. It's kept in memory until you quit or disconnect, never saved on the device.
   - `DashboardCache.swift`: saves the last dashboard on the device and reads it back, for the right Canvas site only.
   - `GradeEngine.swift`, `GradeDrops.swift`, `GradingScheme.swift`: works out a course grade from its assignments, the way Canvas does: which work counts, drop lowest and drop highest, weighted groups, rounding, and the letter grade. The app doesn't use it yet; it's the base for what-if grades (#6) and grade alerts (#37).
   - `GradeData.swift`: loads a course's assignment groups, assignments and your submissions from Canvas for the grade engine.
@@ -81,6 +85,7 @@ With the mock Canvas running, use `http://127.0.0.1:4010` and `mock-token`. For 
 - `CanvasCompanion/`: the SwiftUI app.
   - `AppModel.swift`: what's on screen (loading, connect, dashboard, error), plus refresh, connect and disconnect. It shows the saved dashboard first, and the Offline banner when Canvas can't be reached.
   - `DashboardView.swift`, `CourseCard.swift`, `DashboardLists.swift`, `DashboardStyle.swift`: the dashboard screen.
+  - `CourseView.swift`: the course page.
   - `SetupView.swift`: the connect screen. Settings on the dashboard opens it too, with Cancel and Disconnect.
 - `project.yml`, `Config/`: the XcodeGen spec and build settings.
 

@@ -156,6 +156,27 @@ struct RawAnnouncement: Decodable, Sendable {
     let author: Author?
 }
 
+struct RawTab: Decodable, Sendable {
+    let id: String
+    let label: String
+    let htmlUrl: String?
+    let position: Int?
+    /// Only sent when it's true.
+    let hidden: Bool?
+    /// Who sees it: "public", "members", "admins" or "none".
+    let visibility: String?
+}
+
+struct RawCourseUser: Decodable, Sendable {
+    struct Enrollment: Decodable, Sendable {
+        let type: String?
+    }
+
+    let id: Int
+    let name: String
+    let enrollments: [Enrollment]?
+}
+
 struct RawColors: Decodable, Sendable {
     /// Keyed by context, like "course_101". Dictionary keys aren't touched by the snake_case conversion.
     var customColors: [String: String]?

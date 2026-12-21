@@ -24,6 +24,9 @@ final class AppModel {
     /// The last Canvas address used, to prefill the connect form.
     private(set) var savedBaseURL: URL?
 
+    /// The courses opened since the app started, so going back to one shows it straight away.
+    @ObservationIgnored private var coursePages: [Int: CoursePage] = [:]
+
     private let store: any CredentialStore
     /// Where the last dashboard is saved between launches. Nil keeps nothing on the device.
     private let cache: DashboardCache?
@@ -113,6 +116,35 @@ final class AppModel {
         }
     }
 
+    /// The page for a course, kept until you disconnect or connect another account.
+    /// Nil when the saved connection can't be read.
+    func coursePage(for course: CourseSummary) -> CoursePage? {
+        if let page = coursePages[course.id] { return page }
+        guard let saved = try? store.load(), let client = try? CanvasClient(credentials: saved) else { return nil }
+        let page = CoursePage(courseID: course.id, courseName: course.name, client: client)
+        coursePages[course.id] = page
+        return page
+    }
+
+    /// Loads a course's page if it hasn't loaded yet.
+    func open(_ page: CoursePage) async {
+        await page.open()
+        await reconnectIfNeeded(page)
+    }
+
+    /// Loads a course's page again, and the dashboard, where its grade and due dates come from.
+    func refresh(_ page: CoursePage) async {
+        async let dashboard: Void = refresh()
+        await page.load()
+        await dashboard
+        await reconnectIfNeeded(page)
+    }
+
+    /// If Canvas rejected the token, refreshing the dashboard leads to the connect screen.
+    private func reconnectIfNeeded(_ page: CoursePage) async {
+        if page.error?.isUnauthorized == true, coursePages[page.courseID] === page { await refresh() }
+    }
+
     /// You disconnected or connected another account since `credentials` were read.
     private func accountChanged(since credentials: CanvasCredentials) -> Bool {
         (try? store.load()) != credentials
@@ -130,6 +162,7 @@ final class AppModel {
             return error.message
         }
         cache?.clear()
+        coursePages = [:]
         dashboard = nil
         refreshError = nil
         isOffline = false
@@ -142,6 +175,7 @@ final class AppModel {
     func disconnect() {
         try? store.clear()
         cache?.clear()
+        coursePages = [:]
         dashboard = nil
         refreshError = nil
         isOffline = false

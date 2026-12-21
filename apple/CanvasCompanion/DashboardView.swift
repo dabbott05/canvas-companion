@@ -7,6 +7,7 @@ import SwiftUI
 struct DashboardView: View {
     @Environment(AppModel.self) private var model
     let data: DashboardData
+    let openCourse: (Int) -> Void
 
     @AppStorage("showAllCourses") private var showAllCourses = false
     @State private var selectedCourseID: Int?
@@ -182,9 +183,9 @@ struct DashboardView: View {
 
             if !view.courses.isEmpty {
                 #if os(macOS)
-                Text("Click a course to show only its work. Click it again to show everything.").font(.caption).foregroundStyle(.secondary)
+                Text("Click a course to open it. Right-click it to show only its work here.").font(.caption).foregroundStyle(.secondary)
                 #else
-                Text("Tap a course to show only its work. Tap it again to show everything.").font(.caption).foregroundStyle(.secondary)
+                Text("Tap a course to open it. Touch and hold it to show only its work here.").font(.caption).foregroundStyle(.secondary)
                 #endif
             }
         }
@@ -229,7 +230,8 @@ struct DashboardView: View {
             note: course.shownByDefault ? nil : course.ended ? "Ended" : data.courseSelection == .starred ? "Not starred" : nil,
             isSelected: selectedID == course.id,
             isDimmed: selectedID != nil && selectedID != course.id,
-            onSelect: {
+            onOpen: { openCourse(course.id) },
+            onFilter: {
                 withAnimation(.snappy) { selectedCourseID = selectedID == course.id ? nil : course.id }
             }
         )
@@ -240,7 +242,7 @@ struct DashboardView: View {
 #Preview("Dashboard") {
     NavigationStack {
         if let sample = DashboardData.preview {
-            DashboardView(data: sample)
+            DashboardView(data: sample, openCourse: { _ in })
         } else {
             ContentUnavailableView("No sample data", systemImage: "doc.questionmark", description: Text(DashboardData.previewMissingHelp))
         }
