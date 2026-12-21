@@ -16,14 +16,38 @@ struct CanvasCompanionApp: App {
     }
 }
 
+/// Where you can go from the dashboard. Each holds only ids, so a page always shows the
+/// latest data for them.
+enum Route: Hashable {
+    case course(Int)
+    case assignments(courseID: Int)
+    case grades(courseID: Int)
+    case assignment(courseID: Int, assignmentID: Int)
+}
+
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @State private var showingSettings = false
-    @State private var path: [CourseRoute] = []
+    @State private var path: [Route] = []
 
     var body: some View {
         NavigationStack(path: $path) {
-            root.navigationDestination(for: CourseRoute.self) { CourseView(courseID: $0.courseID) }
+            root.navigationDestination(for: Route.self) { route in
+                switch route {
+                case .course(let id): CourseView(courseID: id)
+                case .assignments(let id): AssignmentsView(courseID: id)
+                case .grades(let id): GradesView(courseID: id)
+                case .assignment(let courseID, let assignmentID): AssignmentView(courseID: courseID, assignmentID: assignmentID)
+                }
+            }
+        }
+        .background {
+            // Escape goes back a page, like the Back button. In a search field it leaves the field first.
+            Button("Back") { goBack() }
+                .keyboardShortcut(.cancelAction)
+                .disabled(path.isEmpty)
+                .opacity(0)
+                .accessibilityHidden(true)
         }
         // A course page can't stay open over the connect screen, or over another account.
         .onChange(of: model.phase) { _, phase in
@@ -32,6 +56,16 @@ struct RootView: View {
         .sheet(isPresented: $showingSettings) {
             SettingsSheet(isPresented: $showingSettings)
         }
+    }
+
+    private func goBack() {
+        #if os(macOS)
+        if let window = NSApp.keyWindow, let editor = window.firstResponder as? NSTextView, editor.isFieldEditor {
+            window.makeFirstResponder(nil)
+            return
+        }
+        #endif
+        if !path.isEmpty { path.removeLast() }
     }
 
     @ViewBuilder
@@ -43,7 +77,7 @@ struct RootView: View {
             SetupView(message: message)
         case .dashboard:
             if let dashboard = model.dashboard {
-                DashboardView(data: dashboard, openCourse: { path = [CourseRoute(courseID: $0)] })
+                DashboardView(data: dashboard, openCourse: { path = [.course($0)] })
             }
         case .failed(let message):
             ContentUnavailableView {

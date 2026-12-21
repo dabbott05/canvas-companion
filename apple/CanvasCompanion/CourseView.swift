@@ -1,12 +1,6 @@
 import CanvasKit
 import SwiftUI
 
-/// Where you can go from the dashboard. It holds only the course's id, so the page always
-/// shows the latest dashboard's details for it.
-struct CourseRoute: Hashable {
-    let courseID: Int
-}
-
 /// One course: its grade, what's next, the latest announcement, who teaches it, and its
 /// sections in Canvas. Sections open in Canvas until the app has its own pages for them.
 struct CourseView: View {
@@ -37,7 +31,6 @@ struct CourseView: View {
 private struct CourseOverview: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
 
     let data: DashboardData
@@ -98,13 +91,6 @@ private struct CourseOverview: View {
         // In their own tasks, so leaving the page or letting go of the pull doesn't cut them short.
         .refreshable { await Task { await model.refresh(page) }.value }
         .task { await Task { await model.open(page) }.value }
-        .background {
-            // Escape goes back, like the Back button.
-            Button("Back") { dismiss() }
-                .keyboardShortcut(.cancelAction)
-                .opacity(0)
-                .accessibilityHidden(true)
-        }
     }
 
     @ViewBuilder
@@ -207,30 +193,37 @@ private struct CourseOverview: View {
     }
 
     private var sections: some View {
-        Panel(title: "Sections", subtitle: "Open in Canvas") {
+        Panel(title: "Sections") {
             loaded(page.tabs) { tabs in
                 if tabs.isEmpty {
                     EmptyText("This course has no sections turned on.")
                 } else {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(tabs) { tab in
-                            LinkRow(url: tab.url, hint: "Opens in your browser") {
-                                HStack(spacing: 10) {
-                                    // No icons at the accessibility text sizes: they'd leave so little room
-                                    // that names like "Assignments" split across lines.
-                                    if !typeSize.isAccessibilitySize {
-                                        Image(systemName: tab.systemImage).foregroundStyle(.secondary).frame(width: iconWidth).accessibilityHidden(true)
-                                    }
-                                    Text(tab.label)
-                                    Spacer(minLength: 0)
-                                    if !typeSize.isAccessibilitySize {
-                                        Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(.tertiary).accessibilityHidden(true)
-                                    }
-                                }
+                            // Sections the app has pages for open here; the rest open in Canvas.
+                            if let route = tab.route(courseID: course.id) {
+                                NavigationRow(route: route) { tabLabel(tab, trailingImage: "chevron.right") }
+                            } else {
+                                LinkRow(url: tab.url, hint: "Opens in your browser") { tabLabel(tab, trailingImage: "arrow.up.right") }
                             }
                         }
                     }
                 }
+            }
+        }
+    }
+
+    private func tabLabel(_ tab: CourseTab, trailingImage: String) -> some View {
+        HStack(spacing: 10) {
+            // No icons at the accessibility text sizes: they'd leave so little room
+            // that names like "Assignments" split across lines.
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: tab.systemImage).foregroundStyle(.secondary).frame(width: iconWidth).accessibilityHidden(true)
+            }
+            Text(tab.label)
+            Spacer(minLength: 0)
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: trailingImage).font(.caption).foregroundStyle(.tertiary).accessibilityHidden(true)
             }
         }
     }
@@ -251,6 +244,15 @@ private struct CourseOverview: View {
 }
 
 private extension CourseTab {
+    /// The app's own page for this section, if it has one.
+    func route(courseID: Int) -> Route? {
+        switch id {
+        case "assignments": .assignments(courseID: courseID)
+        case "grades": .grades(courseID: courseID)
+        default: nil
+        }
+    }
+
     var systemImage: String {
         switch id {
         case "announcements": "megaphone"
