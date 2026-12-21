@@ -4,7 +4,11 @@ import Foundation
 // Checks the grade engine against the totals Canvas shows (#5), for every active course you're
 // a student in. It only reads from Canvas, and never prints the token.
 //
-//   CANVAS_DEV_BASE_URL=https://school.instructure.com CANVAS_DEV_TOKEN=<token> swift run grade-check
+//   printf "Canvas token: "; read -rs CANVAS_DEV_TOKEN; echo; export CANVAS_DEV_TOKEN
+//   CANVAS_DEV_BASE_URL=https://school.instructure.com swift run grade-check
+//   unset CANVAS_DEV_TOKEN
+//
+// That asks for the token without showing it, so it isn't saved in your shell history.
 //
 // Against the mock Canvas (npm run mock:canvas in the repository root):
 //

@@ -72,7 +72,11 @@ extension GradeCheck {
         }
         // Canvas sends its default scheme even for courses that don't use one, and shows no
         // letter for those.
-        let scheme = usesPoints || course.gradingStandardId == nil ? nil : course.gradingScheme.map(GradingScheme.init(canvas:))
+        let usesScheme = !usesPoints && course.gradingStandardId != nil
+        let scheme = usesScheme ? course.gradingScheme?.value.map(GradingScheme.init(canvas:)) : nil
+        if usesScheme, course.gradingScheme != nil, scheme == nil {
+            notes.append("Canvas sent a grading scheme the engine couldn't read, so letters aren't compared.")
+        }
 
         let grade = book.grade(.current)
         let letter = grade.percent.flatMap { percent in scheme?.letter(for: percent) }

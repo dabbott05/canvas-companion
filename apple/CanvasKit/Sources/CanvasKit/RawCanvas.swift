@@ -33,8 +33,9 @@ struct RawCourse: Decodable, Sendable {
     /// Set when the course uses a grading scheme: 0 for Canvas's default, or the scheme's id.
     let gradingStandardId: Int?
     /// Present when the request includes "grading_scheme": the course's scheme, or Canvas's
-    /// default when it doesn't use one (so check `gradingStandardId` first).
-    let gradingScheme: [RawSchemeRow]?
+    /// default when it doesn't use one (so check `gradingStandardId` first). Nil inside when a
+    /// row can't be read: then there's no scheme to go by, but the rest of the course still loads.
+    let gradingScheme: Lenient<[RawSchemeRow]>?
     let pointsBasedGradingScheme: Bool?
     /// Present when the request includes "current_grading_period_scores".
     let hasGradingPeriods: Bool?

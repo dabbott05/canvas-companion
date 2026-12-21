@@ -60,8 +60,12 @@ On GitHub, every pull request that changes `apple/`, that sample or the mock gra
 
 ```bash
 cd apple/CanvasKit
-CANVAS_DEV_BASE_URL=https://school.instructure.com CANVAS_DEV_TOKEN=<token> swift run grade-check
+printf "Canvas token: "; read -rs CANVAS_DEV_TOKEN; echo; export CANVAS_DEV_TOKEN
+CANVAS_DEV_BASE_URL=https://school.instructure.com swift run grade-check
+unset CANVAS_DEV_TOKEN
 ```
+
+The first line asks for your token without showing it. Typing it into the command instead (`CANVAS_DEV_TOKEN=… swift run grade-check`) would save it in your shell history.
 
 With the mock Canvas running, use `http://127.0.0.1:4010` and `mock-token`. For a course that differs, it shows how each assignment group adds up and what was dropped. `--details` shows that for every course. It exits with 1 if any course differs, so it's easy to script. A course can differ for a reason the engine can't see: a teacher can override the final grade, and Canvas then shows that instead. The engine also doesn't handle weighted grading periods (#8) or points-based grading schemes yet, and the check notes courses that use them.
 
