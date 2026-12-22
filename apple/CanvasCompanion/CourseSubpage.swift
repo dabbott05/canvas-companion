@@ -116,6 +116,20 @@ struct CourseSubpage<Value: Sendable, Content: View>: View {
     }
 }
 
+/// Why something's locked, with a lock: for module items, pages, folders and files.
+struct LockLine: View {
+    let lock: ContentLock
+    let now: Date
+    var font: Font = .caption
+
+    var body: some View {
+        Label(Format.lock(lock, now: now), systemImage: "lock")
+            .font(font)
+            .foregroundStyle(.secondary)
+            .labelStyle(.titleAndIcon)
+    }
+}
+
 // MARK: - Assignment rows
 
 /// One assignment in a list, opening its own page.
@@ -303,6 +317,27 @@ extension Format {
     /// "Class: mean 7.5, high 10, low 4".
     static func statistics(_ statistics: ScoreStatistics) -> String {
         "Class: mean \(number(statistics.mean)), high \(number(statistics.high)), low \(number(statistics.low))"
+    }
+
+    /// Why something's locked, in words: "Unlocks Dec 23 at 9:00 AM", "Unlocks once you've
+    /// completed “Week 2”", "Closed Dec 1 at 11:59 PM", or just "Locked".
+    static func lock(_ lock: ContentLock, now: Date) -> String {
+        let waitingFor: String? = if !lock.prerequisites.isEmpty {
+            "once you've completed \(lock.prerequisites.map { "\u{201C}\($0)\u{201D}" }.formatted(.list(type: .and)))"
+        } else if lock.afterPreviousItems {
+            "once you've completed the items before it"
+        } else if let module = lock.module {
+            "with the module \u{201C}\(module)\u{201D}"
+        } else {
+            nil
+        }
+        switch (lock.unlockAt, waitingFor) {
+        case let (date?, waiting?): return "Unlocks \(dateAndTime(date, now: now)), \(waiting)"
+        case let (date?, nil): return "Unlocks \(dateAndTime(date, now: now))"
+        case let (nil, waiting?): return "Unlocks \(waiting)"
+        case (nil, nil):
+            return lock.closedAt.map { "Closed \(dateAndTime($0, now: now))" } ?? "Locked"
+        }
     }
 
     /// "40%" for a weight or a total, with up to 2 decimal places.

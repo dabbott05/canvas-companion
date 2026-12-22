@@ -2,14 +2,17 @@
 
 The native SwiftUI version of Canvas Companion (see #24). One app target builds for iOS 26+ and macOS 26+. It has the same dashboard as the Electron app in the repo root: your courses with grades and category weights, what's due in the next two weeks, missing work, and recent announcements. Wide windows (iPad, Mac) get a course grid and two columns; on iPhone it's one column, with the courses in a row you swipe through.
 
-Tap a course to open its page: the grade, what's next, the latest announcement, who teaches it, and the sections the course has turned on in Canvas. Announcements, Syllabus, Assignments and Grades open in the app; the other sections open in Canvas for now (#38 and #39 bring them in). To see only one course's work on the dashboard, touch and hold its card, or right-click it on a Mac.
+Tap a course to open its page: the grade, what's next, the latest announcement, who teaches it, and the sections the course has turned on in Canvas. Announcements, Syllabus, Modules, Pages, Files, Assignments and Grades open in the app; the other sections open in Canvas for now (#39 brings in Discussions and Quizzes). A section only shows when the course has it turned on, under the name the instructor gave it. To see only one course's work on the dashboard, touch and hold its card, or right-click it on a Mac.
 
 - **Announcements** lists every announcement in the course, newest first, with the ones Canvas marks unread. Tap one for the whole message and its attachments. The dashboard's announcements open here too.
 - **Syllabus** shows the syllabus page. If the syllabus is a file, the page links to it.
+- **Modules** shows each module's items in order, what each asks you to do (view, submit, score at least…) and whether you've done it, and your progress. Anything locked says when it unlocks: on a date, once you've completed other modules, or once you've completed the items before it. Assignments and pages open in the app; files, quizzes, discussions, links and tools open in your browser.
+- **Pages** lists the course's pages, the front page first, with a search. Each page opens in the app. Pages in a module open even when the course's Pages section is off.
+- **Files** shows the course's folders and files with their sizes and dates, and searches every file. Folders open in the app; a file opens on its Canvas page in your browser, where you can preview or download it.
 - **Assignments** lists every assignment by date (overdue, upcoming, no due date, past) or by assignment group, with the due date, points, your score and its status. Tap one for its instructions, rubric, comments, class statistics and your submission. Submitting still happens in Canvas: the page has a button for it.
 - **Grades** shows the course total and letter Canvas reports, each assignment group's score with its weight and drop rules, which scores were dropped, the grading scale, and class statistics if your instructor allows them. A grade that's marked but not posted says so instead of showing as zero, and a course whose total is hidden says that too.
 
-Announcements, the syllabus and assignment instructions are written in Canvas as web pages. The app shows their headings, lists, tables, quotes, code and links as native text instead of loading the page, so nothing in them can run, track you, or load from the web. Links open in your browser. Images and embedded videos show as links to open; this also keeps your token away from other sites. A Canvas equation shows as its LaTeX.
+Announcements, the syllabus, pages and assignment instructions are written in Canvas as web pages. The app shows their headings, lists, tables, quotes, code and links as native text instead of loading the page, so nothing in them can run, track you, or load from the web. Links open in your browser. Images and embedded videos show as links to open; this also keeps your token away from other sites. A Canvas equation shows as its LaTeX.
 
 With a keyboard, Esc goes back a page.
 
@@ -96,6 +99,7 @@ With the mock Canvas running, use `http://127.0.0.1:4010` and `mock-token`. For 
   - `CourseWork.swift`: what the Assignments, Grades and assignment pages load from Canvas: assignment groups with their assignments, your submissions and class statistics, the course total, and one assignment's rubric, marks and comments. It also sorts assignments into overdue, upcoming, no due date and past, and works out each one's status. Fields that only change what's shown are read leniently, so one odd value can't hide a score.
   - `GradeCheck.swift`: compares the engine's grade with the total Canvas shows, for every course. `Sources/GradeCheckTool` is the `grade-check` command that prints it.
   - `CourseText.swift`: a course's announcements, with their attachments and whether Canvas marks them unread, and its syllabus.
+  - `CourseModules.swift`, `WikiPages.swift`, `CourseFiles.swift`: a course's modules with their items, your progress and why anything is locked (`ContentLock`); its pages; and its folders and files, without the hidden ones.
   - `HTMLParser.swift`, `RichText.swift`: reads the HTML that instructors write in Canvas, however messy, and keeps only what's safe to show: text, headings, lists, tables, quotes, code, and http, https and mailto links. Scripts, styles, forms, hidden text and tracking pixels are dropped. Images and embeds become links.
   - `CourseColors.swift`, `HTMLText.swift`: course colors, and turning Canvas HTML into plain text for previews and the syllabus check.
 - `CanvasCompanion/`: the SwiftUI app.
@@ -105,7 +109,8 @@ With the mock Canvas running, use `http://127.0.0.1:4010` and `mock-token`. For 
   - `CourseSubpage.swift`: what the course's own pages share: loading, errors, Refresh and Open in Canvas, and the assignment row.
   - `AssignmentsView.swift`, `AssignmentView.swift`, `GradesView.swift`: the Assignments, assignment and Grades pages.
   - `AnnouncementsView.swift`, `SyllabusView.swift`: the Announcements, announcement and Syllabus pages.
-  - `RichTextView.swift`: shows a `RichText` (an announcement, the syllabus, instructions) with native views.
+  - `ModulesView.swift`, `PagesView.swift`, `FilesView.swift`: the Modules, Pages, page and Files pages.
+  - `RichTextView.swift`: shows a `RichText` (an announcement, the syllabus, a page, instructions) with native views.
   - `SetupView.swift`: the connect screen. Settings on the dashboard opens it too, with Cancel and Disconnect.
 - `project.yml`, `Config/`: the XcodeGen spec and build settings.
 

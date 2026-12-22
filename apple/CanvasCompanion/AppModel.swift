@@ -190,6 +190,54 @@ final class AppModel {
         await reconnectIfNeeded(page)
     }
 
+    /// Loads a course's modules if they haven't loaded yet.
+    func openModules(_ page: CoursePage) async {
+        await page.openModules()
+        await reconnectIfNeeded(page)
+    }
+
+    /// Loads a course's modules again.
+    func refreshModules(_ page: CoursePage) async {
+        await page.loadModules()
+        await reconnectIfNeeded(page)
+    }
+
+    /// Loads a course's list of pages if it hasn't loaded yet.
+    func openPages(_ page: CoursePage) async {
+        await page.openPages()
+        await reconnectIfNeeded(page)
+    }
+
+    /// Loads a course's list of pages again.
+    func refreshPages(_ page: CoursePage) async {
+        await page.loadPages()
+        await reconnectIfNeeded(page)
+    }
+
+    /// Loads one of a course's pages if it hasn't loaded yet.
+    func openWikiPage(_ url: String, in page: CoursePage) async {
+        await page.openWikiPage(url)
+        await reconnectIfNeeded(page)
+    }
+
+    /// Loads one of a course's pages again.
+    func refreshWikiPage(_ url: String, in page: CoursePage) async {
+        await page.loadWikiPage(url)
+        await reconnectIfNeeded(page)
+    }
+
+    /// Loads a course's folders and files if they haven't loaded yet.
+    func openFiles(_ page: CoursePage) async {
+        await page.openFiles()
+        await reconnectIfNeeded(page)
+    }
+
+    /// Loads a course's folders and files again.
+    func refreshFiles(_ page: CoursePage) async {
+        await page.loadFiles()
+        await reconnectIfNeeded(page)
+    }
+
     /// If Canvas rejected the token, refreshing the dashboard leads to the connect screen.
     /// Not when the dashboard has already found that out.
     private func reconnectIfNeeded(_ page: CoursePage) async {

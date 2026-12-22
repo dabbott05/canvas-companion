@@ -251,6 +251,9 @@ private extension CourseTab {
         case "assignments": .assignments(courseID: courseID)
         case "grades": .grades(courseID: courseID)
         case "syllabus": .syllabus(courseID: courseID)
+        case "modules": .modules(courseID: courseID)
+        case "pages": .pages(courseID: courseID)
+        case "files": .files(courseID: courseID, folderID: nil)
         default: nil
         }
     }
