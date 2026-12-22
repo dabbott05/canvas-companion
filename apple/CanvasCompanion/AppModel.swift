@@ -166,6 +166,30 @@ final class AppModel {
         await reconnectIfNeeded(page)
     }
 
+    /// Loads a course's announcements if they haven't loaded yet.
+    func openAnnouncements(_ page: CoursePage) async {
+        await page.openAnnouncements()
+        await reconnectIfNeeded(page)
+    }
+
+    /// Loads a course's announcements again.
+    func refreshAnnouncements(_ page: CoursePage) async {
+        await page.loadAnnouncements()
+        await reconnectIfNeeded(page)
+    }
+
+    /// Loads a course's syllabus if it hasn't loaded yet.
+    func openSyllabus(_ page: CoursePage) async {
+        await page.openSyllabus()
+        await reconnectIfNeeded(page)
+    }
+
+    /// Loads a course's syllabus again.
+    func refreshSyllabus(_ page: CoursePage) async {
+        await page.loadSyllabus()
+        await reconnectIfNeeded(page)
+    }
+
     /// If Canvas rejected the token, refreshing the dashboard leads to the connect screen.
     /// Not when the dashboard has already found that out.
     private func reconnectIfNeeded(_ page: CoursePage) async {

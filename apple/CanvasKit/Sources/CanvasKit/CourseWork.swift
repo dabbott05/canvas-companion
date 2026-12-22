@@ -317,9 +317,8 @@ extension ScoreStatistics {
 /// What an assignment's own page adds: the instructions, the rubric with your marks, and comments.
 public struct AssignmentDetails: Sendable, Equatable {
     public var assignment: CourseAssignment
-    /// The instructions as plain paragraphs. Formatting, links and images stay in Canvas until
-    /// the app can show Canvas's HTML safely (#36).
-    public var description: [String]
+    /// The instructions.
+    public var description: RichText
     public var rubric: Rubric?
     /// Comments on your submission, oldest first. Canvas leaves out ones not posted yet.
     public var comments: [SubmissionComment]
@@ -406,7 +405,7 @@ extension CanvasClient {
 extension AssignmentDetails {
     init(raw: RawAssignment, submission: RawSubmissionDetail?, courseID: Int, baseURL: URL) {
         assignment = CourseAssignment(raw, groupID: raw.assignmentGroupId ?? 0, courseID: courseID, baseURL: baseURL)
-        description = htmlParagraphs(raw.description)
+        description = RichText(html: raw.description, baseURL: baseURL)
         rubric = raw.rubric.map { Rubric(criteria: $0, settings: raw.rubricSettings, marks: submission?.rubricAssessment) }
         comments = (submission?.submissionComments ?? []).compactMap(\.value).compactMap { comment in
             let text = (comment.comment ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
