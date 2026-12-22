@@ -50,6 +50,12 @@ public final class CoursePage {
     private var assignments: [Int: CoursePart<AssignmentDetails>] = [:]
     public private(set) var loadingAssignments: Set<Int> = []
 
+    /// What-if scores typed on the Grades page, by assignment. They stay while the app is open,
+    /// through refreshes, and are never saved or sent anywhere.
+    public var whatIfScores: [Int: Double] = [:]
+    /// The Grades page is showing what-if scores.
+    public var showsWhatIf = false
+
     private let courseName: String
     private let client: CanvasClient
 

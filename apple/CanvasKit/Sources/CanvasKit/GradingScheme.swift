@@ -43,7 +43,7 @@ public struct GradingScheme: Sendable, Equatable {
 
     /// A row's minimum as a percent with 4 significant digits, as Canvas compares it, so that
     /// 0.545 is 54.5 and not 54.50000000000001.
-    private static func threshold(_ minimum: Double) -> Double {
+    static func threshold(_ minimum: Double) -> Double {
         let percent = minimum * 100
         guard percent.isFinite, percent != 0 else { return 0 }
         let wholeDigits = Int((log10(abs(percent))).rounded(.down)) + 1

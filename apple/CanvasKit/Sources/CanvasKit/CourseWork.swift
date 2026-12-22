@@ -22,6 +22,8 @@ public struct CourseWork: Sendable, Equatable {
     public var hasGradingPeriods: Bool
     /// The grade engine's working: each group's total, and what the drop rules left out.
     public var grade: CourseGrade
+    /// What the grade engine works from, for what-if grades and "what do I need".
+    public var book: GradeBook
 
     /// Every assignment, group by group.
     public var assignments: [CourseAssignment] { groups.flatMap(\.assignments) }
@@ -260,6 +262,7 @@ extension CourseWork {
         canvasLetter = totalHidden ? nil : enrollment?.computedCurrentGrade
         hasGradingPeriods = course.hasGradingPeriods == true
         grade = book.grade(.current)
+        self.book = book
     }
 }
 

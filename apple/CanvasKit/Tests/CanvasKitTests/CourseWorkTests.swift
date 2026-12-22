@@ -109,6 +109,9 @@ struct CourseWorkTests {
         #expect(work.total(for: 1)?.percent == 80)
         #expect(work.total(for: 2)?.percent == 85)
         #expect(work.grade.dropped == [21])
+        #expect(work.book.grade() == work.grade)
+        // Lab 2 is graded with the grade hidden, and Lab safety isn't graded, so only Lab 3 is left.
+        #expect(work.remaining.map(\.id) == [13])
 
         let quiz = try #require(work.assignments.first { $0.id == 22 })
         #expect(quiz.kind == .quiz)
