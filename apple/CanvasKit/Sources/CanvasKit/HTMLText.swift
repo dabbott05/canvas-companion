@@ -28,11 +28,49 @@ public func stripHTML(_ html: String?) -> String {
     text.replace(/<(script|style)[\s\S]*?<\/\1>/.ignoresCase().matchingSemantics(.unicodeScalar), with: " ")
     text.replace(/<br\s*\/?>|<\/(?:p|div|li|h\d)>/.ignoresCase().matchingSemantics(.unicodeScalar), with: " ")
     text.replace(/<[^>]+>/.matchingSemantics(.unicodeScalar), with: "")
+    decodeEntities(&text)
+    text.replace(/\s+/.matchingSemantics(.unicodeScalar), with: " ")
+    return text.trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
+/// The text of an HTML fragment as paragraphs, for showing an instructor's text plainly until
+/// the app shows Canvas HTML itself (#36). Paragraphs, headings, list items and table rows each
+/// become a paragraph, list items start with "• ", and line breaks are kept. Links and images
+/// are left out.
+public func htmlParagraphs(_ html: String?) -> [String] {
+    guard let html, !html.isEmpty else { return [] }
+    var text = html
+    text.replace(/<(script|style)[\s\S]*?<\/\1>/.ignoresCase().matchingSemantics(.unicodeScalar), with: " ")
+    text.replace(/<li\b[^>]*>/.ignoresCase().matchingSemantics(.unicodeScalar), with: "\n\n• ")
+    text.replace(/<br\s*\/?>/.ignoresCase().matchingSemantics(.unicodeScalar), with: "\n")
+    text.replace(
+        /<\/?(?:p|div|h\d|ul|ol|li|tr|table|blockquote|pre|section|article|header|footer)\b[^>]*>/
+            .ignoresCase().matchingSemantics(.unicodeScalar),
+        with: "\n\n"
+    )
+    text.replace(/<\/t[dh]>/.ignoresCase().matchingSemantics(.unicodeScalar), with: "  ")
+    text.replace(/<[^>]+>/.matchingSemantics(.unicodeScalar), with: "")
+    decodeEntities(&text)
+    return text
+        .split(separator: /\n[ \t\r\f\u{A0}]*\n\s*/.matchingSemantics(.unicodeScalar))
+        .map { paragraph in
+            paragraph
+                .split(separator: "\n", omittingEmptySubsequences: false)
+                .map { line in
+                    line.replacing(/[ \t\r\f\u{A0}]+/.matchingSemantics(.unicodeScalar), with: " ")
+                        .trimmingCharacters(in: .whitespaces)
+                }
+                .filter { !$0.isEmpty }
+                .joined(separator: "\n")
+        }
+        .filter { !$0.isEmpty && $0 != "•" }
+}
+
+/// Decodes "&amp;", "&#39;", "&#x2019;" and the named entities above, leaving others as written.
+private func decodeEntities(_ text: inout String) {
     text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/.ignoresCase().matchingSemantics(.unicodeScalar)) { match in
         decodeEntity(String(match.output.1)) ?? String(match.output.0)
     }
-    text.replace(/\s+/.matchingSemantics(.unicodeScalar), with: " ")
-    return text.trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
 /// "#39", "#x2019" or "rsquo" → the character, or nil to leave the entity as written.

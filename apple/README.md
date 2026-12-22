@@ -2,7 +2,12 @@
 
 The native SwiftUI version of Canvas Companion (see #24). One app target builds for iOS 26+ and macOS 26+. It has the same dashboard as the Electron app in the repo root: your courses with grades and category weights, what's due in the next two weeks, missing work, and recent announcements. Wide windows (iPad, Mac) get a course grid and two columns; on iPhone it's one column, with the courses in a row you swipe through.
 
-Tap a course to open its page: the grade, what's next, the latest announcement, who teaches it, and the sections the course has turned on in Canvas. The sections open in Canvas for now (#36 to #39 bring them into the app). To see only one course's work on the dashboard, touch and hold its card, or right-click it on a Mac.
+Tap a course to open its page: the grade, what's next, the latest announcement, who teaches it, and the sections the course has turned on in Canvas. Assignments and Grades open in the app; the other sections open in Canvas for now (#36, #38 and #39 bring them in). To see only one course's work on the dashboard, touch and hold its card, or right-click it on a Mac.
+
+- **Assignments** lists every assignment by date (overdue, upcoming, no due date, past) or by assignment group, with the due date, points, your score and its status. Tap one for its instructions, rubric, comments, class statistics and your submission. Submitting still happens in Canvas: the page has a button for it.
+- **Grades** shows the course total and letter Canvas reports, each assignment group's score with its weight and drop rules, which scores were dropped, the grading scale, and class statistics if your instructor allows them. A grade that's marked but not posted says so instead of showing as zero, and a course whose total is hidden says that too.
+
+With a keyboard, Esc goes back a page.
 
 ## Run it
 
@@ -60,8 +65,12 @@ On GitHub, every pull request that changes `apple/`, that sample or the mock gra
 
 ```bash
 cd apple/CanvasKit
-CANVAS_DEV_BASE_URL=https://school.instructure.com CANVAS_DEV_TOKEN=<token> swift run grade-check
+printf "Canvas token: "; read -rs CANVAS_DEV_TOKEN; echo; export CANVAS_DEV_TOKEN
+CANVAS_DEV_BASE_URL=https://school.instructure.com swift run grade-check
+unset CANVAS_DEV_TOKEN
 ```
+
+The first line asks for your token without showing it. Typing it into the command instead (`CANVAS_DEV_TOKEN=… swift run grade-check`) would save it in your shell history.
 
 With the mock Canvas running, use `http://127.0.0.1:4010` and `mock-token`. For a course that differs, it shows how each assignment group adds up and what was dropped. `--details` shows that for every course. It exits with 1 if any course differs, so it's easy to script. A course can differ for a reason the engine can't see: a teacher can override the final grade, and Canvas then shows that instead. The engine also doesn't handle weighted grading periods (#8) or points-based grading schemes yet, and the check notes courses that use them.
 
@@ -78,14 +87,17 @@ With the mock Canvas running, use `http://127.0.0.1:4010` and `mock-token`. For 
   - `CourseDetails.swift`: what the course page loads from Canvas: the course's tabs (without the ones an instructor hid), instructors and TAs, and the latest announcement.
   - `CoursePage.swift`: one course's page. Each part loads on its own, so one that Canvas refuses says "Not available for this course" and the rest still shows. It's kept in memory until you quit or disconnect, never saved on the device.
   - `DashboardCache.swift`: saves the last dashboard on the device and reads it back, for the right Canvas site only.
-  - `GradeEngine.swift`, `GradeDrops.swift`, `GradingScheme.swift`: works out a course grade from its assignments, the way Canvas does: which work counts, drop lowest and drop highest, weighted groups, rounding, and the letter grade. The app doesn't use it yet; it's the base for what-if grades (#6) and grade alerts (#37).
+  - `GradeEngine.swift`, `GradeDrops.swift`, `GradingScheme.swift`: works out a course grade from its assignments, the way Canvas does: which work counts, drop lowest and drop highest, weighted groups, rounding, and the letter grade. The Grades page uses it for each group's score and to mark dropped scores (the course total comes from Canvas). It's also the base for what-if grades (#6).
   - `GradeData.swift`: loads a course's assignment groups, assignments and your submissions from Canvas for the grade engine.
+  - `CourseWork.swift`: what the Assignments, Grades and assignment pages load from Canvas: assignment groups with their assignments, your submissions and class statistics, the course total, and one assignment's rubric, marks and comments. It also sorts assignments into overdue, upcoming, no due date and past, and works out each one's status. Fields that only change what's shown are read leniently, so one odd value can't hide a score.
   - `GradeCheck.swift`: compares the engine's grade with the total Canvas shows, for every course. `Sources/GradeCheckTool` is the `grade-check` command that prints it.
-  - `CourseColors.swift`, `HTMLText.swift`: course colors, and turning Canvas HTML into plain text.
+  - `CourseColors.swift`, `HTMLText.swift`: course colors, and turning Canvas HTML into plain text or paragraphs.
 - `CanvasCompanion/`: the SwiftUI app.
   - `AppModel.swift`: what's on screen (loading, connect, dashboard, error), plus refresh, connect and disconnect. It shows the saved dashboard first, and the Offline banner when Canvas can't be reached.
   - `DashboardView.swift`, `CourseCard.swift`, `DashboardLists.swift`, `DashboardStyle.swift`: the dashboard screen.
   - `CourseView.swift`: the course page.
+  - `CourseSubpage.swift`: what the course's own pages share: loading, errors, Refresh and Open in Canvas, and the assignment row.
+  - `AssignmentsView.swift`, `AssignmentView.swift`, `GradesView.swift`: the Assignments, assignment and Grades pages.
   - `SetupView.swift`: the connect screen. Settings on the dashboard opens it too, with Cancel and Disconnect.
 - `project.yml`, `Config/`: the XcodeGen spec and build settings.
 

@@ -249,6 +249,22 @@ struct LinkRow<Content: View>: View {
     }
 }
 
+/// A list row that opens one of the app's own pages, with the same highlight as `LinkRow`.
+struct NavigationRow<Content: View>: View {
+    let route: Route
+    @ViewBuilder let content: Content
+
+    @State private var isHovering = false
+
+    var body: some View {
+        NavigationLink(value: route) {
+            content.padding(.horizontal, 6).padding(.vertical, 8).contentShape(Rectangle())
+        }
+        .buttonStyle(RowButtonStyle(isHovering: isHovering))
+        .onHover { isHovering = $0 }
+    }
+}
+
 private struct RowButtonStyle: ButtonStyle {
     let isHovering: Bool
 

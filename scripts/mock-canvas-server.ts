@@ -35,6 +35,203 @@ function gradeFields(id: number) {
   }
 }
 
+type MockSubmission = { score: number | null; excused: boolean; workflow_state: string; grade?: string }
+type MockAssignment = {
+  id: number
+  name: string
+  points_possible: number
+  submission_types: string[]
+  omit_from_final_grade: boolean
+  published: boolean
+  grading_type?: string
+  submission?: MockSubmission
+}
+type MockGroup = { id: number; name: string; assignments: MockAssignment[] } & Record<string, unknown>
+
+/** A course's assignment groups from mock-grades.json. */
+function groupsOf(id: number): MockGroup[] {
+  return (gradeData(id)?.assignment_groups ?? []) as MockGroup[]
+}
+
+/** Due dates for work still to do that isn't in the planner or the Missing list: [days from today, hour, minute]. */
+const DUE_LATER: Record<number, [number, number, number?]> = { 6103: [11, 13], 6203: [16, 9], 6304: [3, 17], 6402: [9, 10, 30] }
+/** Handed in late, with this many points taken off. */
+const LATE: Record<number, number> = { 6113: 2, 6217: 1 }
+/** Graded 0 because nothing was handed in. */
+const MISSED = new Set([6213])
+/** Courses whose instructor hides the class statistics. */
+const NO_STATISTICS = new Set([103])
+
+const rating = (id: string, description: string, points: number) => ({ id, description, long_description: '', points })
+
+type MockCriterion = {
+  id: string
+  description: string
+  long_description?: string
+  points: number
+  ratings: ReturnType<typeof rating>[]
+}
+
+/** Rubrics, and the student's marks once the grade is posted. Row ids are the keys in the marks. */
+const RUBRICS: Record<number, { title: string; criteria: MockCriterion[]; marks?: Record<string, unknown> }> = {
+  9009: {
+    title: 'Lab report rubric',
+    criteria: [
+      {
+        id: '_h',
+        description: 'Hypothesis',
+        long_description: 'States a testable hypothesis about enzyme activity.',
+        points: 10,
+        ratings: [rating('h1', 'Clear and testable', 10), rating('h2', 'Vague', 5), rating('h3', 'Missing', 0)]
+      },
+      {
+        id: '_d',
+        description: 'Data and graphs',
+        long_description: 'Labeled axes, units and a fitted curve.',
+        points: 20,
+        ratings: [rating('d1', 'Complete', 20), rating('d2', 'Some gaps', 12), rating('d3', 'Missing', 0)]
+      },
+      {
+        id: '_c',
+        description: 'Discussion',
+        points: 10,
+        ratings: [rating('c1', 'Insightful', 10), rating('c2', 'Adequate', 6), rating('c3', 'Missing', 0)]
+      }
+    ]
+  },
+  6301: {
+    title: 'Argument essay rubric',
+    criteria: [
+      {
+        id: '8226_6432',
+        description: 'Thesis',
+        long_description: 'A clear, arguable claim.',
+        points: 40,
+        ratings: [rating('t1', 'Excellent', 40), rating('t2', 'Good', 32), rating('t3', 'Developing', 20)]
+      },
+      {
+        id: '8226_6433',
+        description: 'Evidence',
+        points: 40,
+        ratings: [rating('e1', 'Excellent', 40), rating('e2', 'Good', 32), rating('e3', 'Developing', 20)]
+      },
+      {
+        id: '8226_6434',
+        description: 'Style and mechanics',
+        points: 20,
+        ratings: [rating('s1', 'Polished', 20), rating('s2', 'Some errors', 15), rating('s3', 'Many errors', 8)]
+      }
+    ],
+    // 95 in all, the essay's score.
+    marks: {
+      '8226_6432': { points: 40, rating_id: 't1', comments: 'Sharp, arguable thesis.' },
+      '8226_6433': { points: 37, rating_id: null, comments: 'Strong sources. One claim in section 3 needs a citation.' },
+      '8226_6434': { points: 18, rating_id: null, comments: '' }
+    }
+  }
+}
+
+/** Comments on the student's submission. */
+const COMMENTS: Record<number, { id: number; author_name: string; comment: string; daysAgo: number }[]> = {
+  6301: [{ id: 1, author_name: 'Lin Chen', comment: 'Strong argument. Watch the transitions between sections 2 and 3.', daysAgo: 30 }],
+  6122: [{ id: 2, author_name: 'Elena Rivera', comment: 'Good data. Label the axes on your second graph next time.', daysAgo: 40 }]
+}
+
+const DESCRIPTIONS: Record<number, string> = {
+  9009:
+    '<h3>Enzyme kinetics</h3><p>Write up your results from Lab 8. Your report should include:</p>' +
+    '<ul><li>Your hypothesis</li><li>A graph of reaction rate against substrate concentration</li>' +
+    '<li>A discussion of K<sub>m</sub> and V<sub>max</sub></li></ul>' +
+    '<p>Upload one PDF. Use the <a href="/courses/101/files/12">report template</a>.</p>',
+  6301:
+    '<p>Write a 1,500-word argument about a local issue you care about. Use at least four sources.</p>' +
+    '<p><strong>Bring a printed copy to class.</strong></p>'
+}
+
+const roundTo1 = (n: number) => Math.round(n * 10) / 10
+
+/**
+ * Turns a course's mock assignments into what Canvas sends: due dates relative to today
+ * (matching the planner and the Missing list), the link, and how the submission went. A graded
+ * submission without a score is a grade the instructor hasn't posted, so Canvas leaves out the
+ * score and grade.
+ */
+function assignmentPresenter(courseId: number, data: Fixtures, now: Date, origin: string, includes: string[]) {
+  const all = groupsOf(courseId).flatMap((g) => g.assignments)
+  const handedIn = all
+    .filter((a) => a.submission && a.submission.workflow_state !== 'unsubmitted')
+    .map((a) => a.id)
+    .sort((x, y) => x - y)
+  const day = 86_400_000
+
+  return (assignment: MockAssignment, groupId: number) => {
+    const { submission, ...fields } = assignment
+    const planned = data.planner.find((p) => p.course_id === courseId && p.plannable_id === assignment.id)
+    const missing = data.missing.find((m) => m.course_id === courseId && m.id === assignment.id)
+    const later = DUE_LATER[assignment.id]
+    const index = handedIn.indexOf(assignment.id)
+    const dueAt = assignment.submission_types.includes('not_graded')
+      ? null
+      : planned
+        ? ((planned.plannable as { due_at?: string }).due_at ?? null)
+        : missing
+          ? missing.due_at
+          : later
+            ? at(now, later[0], later[1], later[2] ?? 0)
+            : index >= 0
+              ? at(now, -3 - 5 * (handedIn.length - 1 - index), 23, 59)
+              : null
+    const due = dueAt ? Date.parse(dueAt) : now.getTime() - day
+    const lateBy = LATE[assignment.id]
+    const hidden = submission?.workflow_state === 'graded' && submission.score === null && !submission.excused
+    const posted = submission?.workflow_state === 'graded' && !hidden
+    const turnedIn =
+      !!submission && submission.workflow_state !== 'unsubmitted' && !submission.excused && !MISSED.has(assignment.id)
+    const points = assignment.points_possible
+
+    return {
+      ...fields,
+      assignment_group_id: groupId,
+      due_at: dueAt,
+      html_url: `${origin}/courses/${courseId}/assignments/${assignment.id}`,
+      grading_type: assignment.grading_type ?? 'points',
+      ...(includes.includes('submission') &&
+        submission && {
+          submission: {
+            ...(hidden
+              ? { excused: false, workflow_state: 'graded' }
+              : { ...submission, grade: submission.grade ?? (submission.score === null ? null : String(submission.score)) }),
+            submitted_at: turnedIn ? new Date(due + (lateBy ? day : -day)).toISOString() : null,
+            posted_at: posted ? new Date(due + 2 * day).toISOString() : null,
+            late: Boolean(lateBy),
+            points_deducted: lateBy ?? null,
+            missing: MISSED.has(assignment.id) || Boolean(missing),
+            attempt: turnedIn ? 1 : null
+          }
+        }),
+      ...(includes.includes('score_statistics') &&
+        posted &&
+        submission?.score != null &&
+        !submission.excused &&
+        points > 0 &&
+        !NO_STATISTICS.has(courseId) && {
+          score_statistics: {
+            min: roundTo1(points * 0.42),
+            max: points,
+            mean: roundTo1(points * 0.78),
+            ...(courseId === 101 && {
+              lower_q: roundTo1(points * 0.68),
+              median: roundTo1(points * 0.8),
+              upper_q: roundTo1(points * 0.9)
+            })
+          }
+        })
+    }
+  }
+}
+
+type Fixtures = ReturnType<typeof fixtures>
+
 /** Courses starred in Canvas when the mock runs with `starred: true`. */
 const STARRED = new Set([101, 102, 103, 104])
 
@@ -378,32 +575,41 @@ export function startMockCanvas(
       return send(res, 401, { errors: [{ message: 'Invalid access token.' }] }, { 'WWW-Authenticate': 'Bearer realm="canvas-lms"' })
     }
 
-    const data = fixtures(new Date())
+    const now = new Date()
+    const data = fixtures(now)
     const path = url.pathname
+
+    // Like Canvas, these fields only come back when the request asks for them.
+    const presentCourse = (c: (typeof data.courses)[number], includes: string[]) => {
+      const grades = gradeData(c.id)
+      return {
+        ...c,
+        ...(includes.includes('favorites') && { is_favorite: starred && STARRED.has(c.id) }),
+        ...(includes.includes('grading_scheme') &&
+          grades && {
+            // Canvas sends its default scheme for courses that don't use one.
+            grading_scheme:
+              mockGrades.grading_schemes[(grades.grading_scheme ?? 'canvas_default') as keyof typeof mockGrades.grading_schemes],
+            points_based_grading_scheme: false
+          }),
+        ...(includes.includes('current_grading_period_scores') &&
+          grades && { has_grading_periods: false, has_weighted_grading_periods: false })
+      }
+    }
 
     if (path === '/api/v1/users/self') return send(res, 200, { id: 1, name: 'Sample Student', short_name: 'Sam' })
     if (path === '/api/v1/users/self/colors') return send(res, 200, data.colors)
     // Pages of 2 regardless of per_page, so pagination always gets exercised.
     if (path === '/api/v1/courses') {
-      // Like Canvas, these fields only come back when the request asks for them.
       const includes = url.searchParams.getAll('include[]')
-      const courses = data.courses.map((c) => {
-        const grades = gradeData(c.id)
-        return {
-          ...c,
-          ...(includes.includes('favorites') && { is_favorite: starred && STARRED.has(c.id) }),
-          ...(includes.includes('grading_scheme') &&
-            grades && {
-              // Canvas sends its default scheme for courses that don't use one.
-              grading_scheme:
-                mockGrades.grading_schemes[(grades.grading_scheme ?? 'canvas_default') as keyof typeof mockGrades.grading_schemes],
-              points_based_grading_scheme: false
-            }),
-          ...(includes.includes('current_grading_period_scores') &&
-            grades && { has_grading_periods: false, has_weighted_grading_periods: false })
-        }
-      })
-      return paginate(req, res, origin, courses, 2)
+      return paginate(req, res, origin, data.courses.map((c) => presentCourse(c, includes)), 2)
+    }
+
+    const courseMatch = path.match(/^\/api\/v1\/courses\/(\d+)$/)
+    if (courseMatch) {
+      const course = data.courses.find((c) => c.id === Number(courseMatch[1]))
+      if (!course || 'access_restricted_by_date' in course) return send(res, 404, { errors: [{ message: 'not found' }] })
+      return send(res, 200, presentCourse(course, url.searchParams.getAll('include[]')))
     }
 
     const groupMatch = path.match(/^\/api\/v1\/courses\/(\d+)\/assignment_groups$/)
@@ -414,21 +620,54 @@ export function startMockCanvas(
         res.writeHead(403, { 'Content-Type': 'text/plain' })
         return res.end('403 Forbidden (Rate Limit Exceeded)')
       }
-      const course = gradeData(id)
-      if (!course) return send(res, 404, { errors: [{ message: 'not found' }] })
+      if (!gradeData(id)) return send(res, 404, { errors: [{ message: 'not found' }] })
       // Assignments, and the student's submission for each, only when the request asks for them.
       const includes = url.searchParams.getAll('include[]')
-      const groups = course.assignment_groups.map(({ assignments, ...group }) =>
-        includes.includes('assignments')
-          ? {
-              ...group,
-              assignments: assignments.map(({ submission, ...assignment }) =>
-                includes.includes('submission') ? { ...assignment, submission } : assignment
-              )
-            }
-          : group
+      const present = assignmentPresenter(id, data, now, origin, includes)
+      const groups = groupsOf(id).map(({ assignments, ...group }) =>
+        includes.includes('assignments') ? { ...group, assignments: assignments.map((a) => present(a, group.id)) } : group
       )
       return send(res, 200, groups)
+    }
+
+    // One assignment, with its instructions and rubric, or the student's own submission for it.
+    const assignmentMatch = path.match(/^\/api\/v1\/courses\/(\d+)\/assignments\/(\d+)(\/submissions\/self)?$/)
+    if (assignmentMatch) {
+      const courseId = Number(assignmentMatch[1])
+      const id = Number(assignmentMatch[2])
+      const group = groupsOf(courseId).find((g) => g.assignments.some((a) => a.id === id))
+      const assignment = group?.assignments.find((a) => a.id === id)
+      if (!group || !assignment) return send(res, 404, { errors: [{ message: 'The specified resource does not exist.' }] })
+      const includes = url.searchParams.getAll('include[]')
+      const rubric = RUBRICS[id]
+
+      if (assignmentMatch[3]) {
+        const { submission } = assignmentPresenter(courseId, data, now, origin, ['submission'])(assignment, group.id)
+        if (!submission) return send(res, 404, { errors: [{ message: 'The specified resource does not exist.' }] })
+        return send(res, 200, {
+          id: id * 10,
+          assignment_id: id,
+          ...submission,
+          ...(includes.includes('rubric_assessment') && submission.posted_at && rubric?.marks && { rubric_assessment: rubric.marks }),
+          ...(includes.includes('submission_comments') && {
+            submission_comments: (COMMENTS[id] ?? []).map(({ daysAgo, ...comment }) => ({ ...comment, created_at: at(now, -daysAgo, 14) }))
+          })
+        })
+      }
+
+      return send(res, 200, {
+        ...assignmentPresenter(courseId, data, now, origin, includes)(assignment, group.id),
+        description: DESCRIPTIONS[id] ?? `<p>Instructions for ${assignment.name}. Ask in the course discussion if anything's unclear.</p>`,
+        ...(rubric && {
+          rubric: rubric.criteria,
+          rubric_settings: {
+            title: rubric.title,
+            points_possible: rubric.criteria.reduce((sum, row) => sum + row.points, 0),
+            hide_score_total: false,
+            hide_points: false
+          }
+        })
+      })
     }
 
     const tabsMatch = path.match(/^\/api\/v1\/courses\/(\d+)\/tabs$/)

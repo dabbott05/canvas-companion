@@ -126,14 +126,15 @@ private struct CheckFixture {
         hidden: Bool = false,
         weightedPeriods: Bool = false,
         pointsScheme: Bool = false,
-        usesScheme: Bool = true
+        usesScheme: Bool = true,
+        scheme: String = defaultScheme
     ) -> String {
         let scoreText = score.map { "\($0)" } ?? "null"
         let gradeText = grade.map { "\"\($0)\"" } ?? "null"
         return """
             {"id": \(id), "name": "\(name)", "apply_assignment_group_weights": \(weighted), "hide_final_grades": \(hidden),
              "grading_standard_id": \(usesScheme ? "0" : "null"),
-             "grading_scheme": \(defaultScheme), "points_based_grading_scheme": \(pointsScheme),
+             "grading_scheme": \(scheme), "points_based_grading_scheme": \(pointsScheme),
              "has_grading_periods": \(weightedPeriods), "has_weighted_grading_periods": \(weightedPeriods),
              "enrollments": [{"type": "student", "computed_current_score": \(scoreText), "computed_current_grade": \(gradeText)}]}
             """
@@ -202,6 +203,26 @@ struct GradeCheckTests {
         #expect(byName["Nothing graded"]?.percent == nil)
         #expect(byName["No scheme"]?.result == .matches)
         #expect(byName["No scheme"]?.letter == nil)
+    }
+
+    @Test("A grading scheme it can't read leaves out the letter, not the course list")
+    func unreadableScheme() async throws {
+        let courses = "[" + [
+            CheckFixture.course(20, "Odd scheme", score: 90, grade: "A-", scheme: #"[["A", "0.9"], ["F", null]]"#),
+            CheckFixture.course(21, "Usual scheme", score: 90, grade: "A-")
+        ].joined(separator: ",") + "]"
+        let canvas = FakeCanvas { request in
+            request.url!.path() == "/api/v1/courses" ? .init(body: courses) : CheckFixture.reply(request)
+        }
+        let checks = try await canvas.client().checkGrades()
+        try #require(checks.map(\.courseID) == [20, 21])
+
+        #expect(checks[0].result == .matches) // the percent matches; letters aren't compared
+        #expect(checks[0].letter == nil)
+        #expect(checks[0].notes.contains { $0.contains("couldn't read") })
+        #expect(checks[1].result == .matches)
+        #expect(checks[1].letter == "A-")
+        #expect(checks[1].notes.isEmpty)
     }
 
     @Test("Asks Canvas for totals, grading schemes and grading periods with the course list")

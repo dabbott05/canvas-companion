@@ -140,9 +140,36 @@ final class AppModel {
         await reconnectIfNeeded(page)
     }
 
+    /// Loads a course's assignments and grades if they haven't loaded yet.
+    func openWork(_ page: CoursePage) async {
+        await page.openWork()
+        await reconnectIfNeeded(page)
+    }
+
+    /// Loads a course's assignments and grades again.
+    func refreshWork(_ page: CoursePage) async {
+        await page.loadWork()
+        await reconnectIfNeeded(page)
+    }
+
+    /// Loads an assignment's page if it hasn't loaded yet.
+    func openAssignment(_ assignmentID: Int, in page: CoursePage) async {
+        await page.openDetails(for: assignmentID)
+        await reconnectIfNeeded(page)
+    }
+
+    /// Loads an assignment's page again, and the course's assignments and grades it came from.
+    func refreshAssignment(_ assignmentID: Int, in page: CoursePage) async {
+        async let work: Void = page.loadWork()
+        await page.loadDetails(for: assignmentID)
+        await work
+        await reconnectIfNeeded(page)
+    }
+
     /// If Canvas rejected the token, refreshing the dashboard leads to the connect screen.
+    /// Not when the dashboard has already found that out.
     private func reconnectIfNeeded(_ page: CoursePage) async {
-        if page.error?.isUnauthorized == true, coursePages[page.courseID] === page { await refresh() }
+        if page.isUnauthorized, phase == .dashboard, coursePages[page.courseID] === page { await refresh() }
     }
 
     /// You disconnected or connected another account since `credentials` were read.

@@ -1,5 +1,5 @@
 {
-  "about": "Grades for the mock Canvas (scripts/mock-canvas-server.ts): each course's grade settings, the totals Canvas shows the student, and the assignment groups with their assignments and the student's submissions, in Canvas's own JSON. grading_standard_id is 0 for Canvas's default scheme and null for no scheme. Canvas's grade code gives these totals for this data, and the Swift tests (MockGradesTests) check that the grade engine does too. Change a score and the total together.",
+  "about": "Grades for the mock Canvas (scripts/mock-canvas-server.ts): each course's grade settings, the totals Canvas shows the student, and the assignment groups with their assignments and the student's submissions, in Canvas's own JSON. grading_standard_id is 0 for Canvas's default scheme and null for no scheme. Canvas's grade code gives these totals for this data, and the Swift tests (MockGradesTests) check that the grade engine does too. Change a score and the total together. A graded submission with a null score is a grade the instructor hasn't posted yet: Canvas leaves the score out for the student. The mock server adds due dates, links and the rest of what Canvas sends.",
   "grading_schemes": {
     "canvas_default": [["A", 0.94], ["A-", 0.9], ["B+", 0.87], ["B", 0.84], ["B-", 0.8], ["C+", 0.77], ["C", 0.74], ["C-", 0.7], ["D+", 0.67], ["D", 0.64], ["D-", 0.61], ["F", 0]],
     "english_department": [["A", 0.93], ["A-", 0.9], ["B+", 0.87], ["B", 0.83], ["B-", 0.8], ["C+", 0.77], ["C", 0.73], ["C-", 0.7], ["D+", 0.67], ["D", 0.63], ["D-", 0.6], ["F", 0]]
@@ -24,14 +24,17 @@
           {"id": 6114, "name": "Quiz 4", "points_possible": 20, "submission_types": ["online_quiz"], "omit_from_final_grade": false, "published": true, "submission": {"score": 17, "excused": false, "workflow_state": "graded"}},
           {"id": 6115, "name": "Quiz 5", "points_possible": 20, "submission_types": ["online_quiz"], "omit_from_final_grade": false, "published": true, "submission": {"score": 20, "excused": false, "workflow_state": "graded"}},
           {"id": 6116, "name": "Quiz 6", "points_possible": 20, "submission_types": ["online_quiz"], "omit_from_final_grade": false, "published": true, "submission": {"score": null, "excused": true, "workflow_state": "graded"}},
-          {"id": 7002, "name": "Quiz 7: Cell Signaling", "points_possible": 20, "submission_types": ["online_quiz"], "omit_from_final_grade": false, "published": true, "submission": {"score": null, "excused": false, "workflow_state": "unsubmitted"}}
+          {"id": 7002, "name": "Quiz 7: Cell Signaling", "points_possible": 20, "submission_types": ["online_quiz"], "omit_from_final_grade": false, "published": true, "submission": {"score": null, "excused": false, "workflow_state": "unsubmitted"}},
+          {"id": 9002, "name": "Quiz 9: Membrane Transport", "points_possible": 20, "submission_types": ["online_quiz"], "omit_from_final_grade": false, "published": true, "submission": {"score": null, "excused": false, "workflow_state": "unsubmitted"}}
         ]},
         {"id": 3, "name": "Labs", "position": 3, "group_weight": 25, "rules": {}, "assignments": [
           {"id": 6121, "name": "Lab 1", "points_possible": 25, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "submission": {"score": 24, "excused": false, "workflow_state": "graded"}},
           {"id": 6122, "name": "Lab 2", "points_possible": 25, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "submission": {"score": 23, "excused": false, "workflow_state": "graded"}},
           {"id": 6123, "name": "Lab 3", "points_possible": 25, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "submission": {"score": 25, "excused": false, "workflow_state": "graded"}},
           {"id": 6124, "name": "Lab 4: Microscopy", "points_possible": 30, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "submission": {"score": 27, "excused": false, "workflow_state": "graded"}},
-          {"id": 6125, "name": "Lab safety training", "points_possible": 0, "submission_types": ["not_graded"], "omit_from_final_grade": false, "published": true, "submission": {"score": null, "excused": false, "workflow_state": "unsubmitted"}}
+          {"id": 6125, "name": "Lab safety training", "points_possible": 0, "submission_types": ["not_graded"], "omit_from_final_grade": false, "published": true, "submission": {"score": null, "excused": false, "workflow_state": "unsubmitted"}},
+          {"id": 6126, "name": "Lab 5: Photosynthesis", "points_possible": 30, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "submission": {"score": null, "excused": false, "workflow_state": "graded"}},
+          {"id": 9009, "name": "Lab Report 8: Enzyme Kinetics", "points_possible": 40, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "submission": {"score": null, "excused": false, "workflow_state": "unsubmitted"}}
         ]},
         {"id": 4, "name": "Participation", "position": 4, "group_weight": 10, "rules": {}, "assignments": [
           {"id": 6131, "name": "Participation", "points_possible": 10, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "submission": {"score": 8, "excused": false, "workflow_state": "graded"}},
@@ -61,7 +64,8 @@
           {"id": 6215, "name": "Homework 5", "points_possible": 10, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "submission": {"score": 10, "excused": false, "workflow_state": "graded"}},
           {"id": 6216, "name": "Homework 6", "points_possible": 10, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "submission": {"score": 7, "excused": false, "workflow_state": "graded"}},
           {"id": 6217, "name": "Homework 7", "points_possible": 10, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "submission": {"score": 9, "excused": false, "workflow_state": "graded"}},
-          {"id": 6218, "name": "Homework 8", "points_possible": 10, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "submission": {"score": null, "excused": false, "workflow_state": "submitted"}}
+          {"id": 6218, "name": "Homework 8", "points_possible": 10, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "submission": {"score": null, "excused": false, "workflow_state": "submitted"}},
+          {"id": 9003, "name": "Problem Set 11", "points_possible": 25, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "submission": {"score": null, "excused": false, "workflow_state": "submitted"}}
         ]},
         {"id": 8, "name": "Labs", "position": 4, "group_weight": 15, "rules": {}, "assignments": [
           {"id": 6221, "name": "Lab 1", "points_possible": 20, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "submission": {"score": 18, "excused": false, "workflow_state": "graded"}},
@@ -69,7 +73,8 @@
           {"id": 6223, "name": "Lab 3", "points_possible": 20, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "submission": {"score": 17.5, "excused": false, "workflow_state": "graded"}},
           {"id": 6224, "name": "Lab 4", "points_possible": 20, "submission_types": ["online_quiz"], "omit_from_final_grade": false, "published": true, "submission": {"score": 15, "excused": false, "workflow_state": "pending_review"}},
           {"id": 7001, "name": "Lab 9 Pre-lab", "points_possible": 10, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "submission": {"score": null, "excused": false, "workflow_state": "unsubmitted"}},
-          {"id": 6225, "name": "Practice lab", "points_possible": 20, "submission_types": ["online_upload"], "omit_from_final_grade": true, "published": true, "submission": {"score": 5, "excused": false, "workflow_state": "graded"}}
+          {"id": 6225, "name": "Practice lab", "points_possible": 20, "submission_types": ["online_upload"], "omit_from_final_grade": true, "published": true, "submission": {"score": 5, "excused": false, "workflow_state": "graded"}},
+          {"id": 6226, "name": "Lab safety quiz", "points_possible": 0, "submission_types": ["online_quiz"], "omit_from_final_grade": false, "published": true, "grading_type": "pass_fail", "submission": {"score": 0, "excused": false, "workflow_state": "graded", "grade": "complete"}}
         ]}
       ]
     },
@@ -81,7 +86,7 @@
       "enrollment": {"computed_current_score": 93.1, "computed_current_grade": "A"},
       "assignment_groups": [
         {"id": 9, "name": "Essays", "position": 1, "group_weight": 0, "rules": {}, "assignments": [
-          {"id": 6301, "name": "Essay 1", "points_possible": 100, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "submission": {"score": 95, "excused": false, "workflow_state": "graded"}},
+          {"id": 6301, "name": "Essay 1", "points_possible": 100, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "grading_type": "letter_grade", "submission": {"score": 95, "excused": false, "workflow_state": "graded", "grade": "A"}},
           {"id": 6302, "name": "Essay 2", "points_possible": 100, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "submission": {"score": 91, "excused": false, "workflow_state": "graded"}},
           {"id": 6303, "name": "Annotated bibliography", "points_possible": 50, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "submission": {"score": 47, "excused": false, "workflow_state": "graded"}},
           {"id": 6304, "name": "Final Portfolio", "points_possible": 150, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "submission": {"score": null, "excused": false, "workflow_state": "unsubmitted"}}
@@ -116,7 +121,8 @@
         {"id": 12, "name": "WebAssign", "position": 2, "group_weight": 25, "rules": {}, "assignments": [
           {"id": 6411, "name": "WebAssign 14.1", "points_possible": 12, "submission_types": ["external_tool"], "omit_from_final_grade": false, "published": true, "submission": {"score": 11, "excused": false, "workflow_state": "graded"}},
           {"id": 6412, "name": "WebAssign 14.2", "points_possible": 12, "submission_types": ["external_tool"], "omit_from_final_grade": false, "published": true, "submission": {"score": 12, "excused": false, "workflow_state": "graded"}},
-          {"id": 7003, "name": "WebAssign 14.3", "points_possible": 12, "submission_types": ["external_tool"], "omit_from_final_grade": false, "published": true, "submission": {"score": null, "excused": false, "workflow_state": "unsubmitted"}}
+          {"id": 7003, "name": "WebAssign 14.3", "points_possible": 12, "submission_types": ["external_tool"], "omit_from_final_grade": false, "published": true, "submission": {"score": null, "excused": false, "workflow_state": "unsubmitted"}},
+          {"id": 9005, "name": "WebAssign 14.6", "points_possible": 12, "submission_types": ["external_tool"], "omit_from_final_grade": false, "published": true, "submission": {"score": null, "excused": false, "workflow_state": "unsubmitted"}}
         ]},
         {"id": 13, "name": "Quizzes", "position": 3, "group_weight": 15, "rules": {"drop_lowest": 2, "never_drop": [6421]}, "assignments": [
           {"id": 6421, "name": "Quiz 1", "points_possible": 10, "submission_types": ["online_quiz"], "omit_from_final_grade": false, "published": true, "submission": {"score": 6, "excused": false, "workflow_state": "graded"}},
@@ -146,7 +152,7 @@
           {"id": 6701, "name": "Exam 1", "points_possible": 100, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "submission": {"score": 92, "excused": false, "workflow_state": "graded"}},
           {"id": 6702, "name": "Exam 2", "points_possible": 100, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "submission": {"score": 89, "excused": false, "workflow_state": "graded"}},
           {"id": 6703, "name": "Final Exam", "points_possible": 200, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "submission": {"score": 184, "excused": false, "workflow_state": "graded"}},
-          {"id": 6704, "name": "Research paper", "points_possible": 100, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "submission": {"score": 91, "excused": false, "workflow_state": "graded"}}
+          {"id": 6704, "name": "Research paper", "points_possible": 100, "submission_types": ["online_upload"], "omit_from_final_grade": false, "published": true, "grading_type": "percent", "submission": {"score": 91, "excused": false, "workflow_state": "graded", "grade": "91%"}}
         ]}
       ]
     }
