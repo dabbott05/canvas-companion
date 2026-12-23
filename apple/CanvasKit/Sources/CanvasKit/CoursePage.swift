@@ -36,6 +36,8 @@ public struct CoursePart<Value: Sendable>: Sendable {
 @Observable
 public final class CoursePage {
     public let courseID: Int
+    /// Loads the pictures and videos in the course's pages.
+    public let media: MediaLibrary
     public private(set) var tabs = CoursePart<[CourseTab]>()
     public private(set) var teachers = CoursePart<[CourseTeacher]>()
     /// The value is nil inside when the course has no announcements.
@@ -80,6 +82,7 @@ public final class CoursePage {
 
     public init(courseID: Int, courseName: String, client: CanvasClient) {
         self.courseID = courseID
+        media = MediaLibrary(client: client)
         self.courseName = courseName
         self.client = client
     }

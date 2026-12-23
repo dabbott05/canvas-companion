@@ -3,8 +3,10 @@
 // courses you can't open yet, and items that should be filtered out. The courses'
 // assignments, scores and grade totals are in mock-grades.json.
 
+import { readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { join } from 'node:path'
 import mockGrades from './mock-grades.json'
 
 export const MOCK_TOKEN = 'mock-token'
@@ -48,6 +50,30 @@ const UNSAFE_MESSAGE = [
   ' and <a href="javascript:alert(document.cookie)">don&rsquo;t click this</a>.</p>',
   '<form action="https://tracker.example/form"><input name="password" value="secret"><button>Send</button></form>'
 ].join('')
+
+/**
+ * An announcement with pictures, videos, exponents and a wide table. `files` is the other site,
+ * where Canvas keeps files: pictures there wait for a tap unless Canvas gave their address.
+ */
+const mediaMessage = (files: string) => `
+<p>A cell is about 10<sup>&minus;5</sup> m across, and a mole is 6.02 &times; 10<sup>23</sup>. Water is H<sub>2</sub>O.</p>
+<p><img src="/courses/101/files/9/preview" alt="Diagram of an animal cell" width="300"></p>
+<p>Open the slides: <a href="https://slides.example.com/week-3"><img src="/courses/101/files/9/preview?in=link" alt="Week 3 slides" width="120"></a></p>
+<p>From another site: <img src="${files}/offsite/campus.png" alt="Campus map"></p>
+<p>A file that's gone: <img src="/courses/101/files/404/preview" alt="Old seating chart"></p>
+<h3>Schedule</h3>
+<table><tr><th>Week</th><th>Monday</th><th>Tuesday</th><th>Wednesday</th><th>Thursday</th><th>Friday</th><th>Assignment</th></tr>
+<tr><td>1</td><td>Introduction</td><td>Microscopy lab</td><td>Prokaryotes</td><td>Discussion section</td><td>Membranes</td><td>Homework 1</td></tr>
+<tr><td>2</td><td colspan="4">No class: fall break</td><td>Transport</td><td>Homework 2</td></tr></table>
+<table><tr><th>Stage</th><th>Picture</th></tr><tr><td>Prophase</td><td><img src="/courses/101/files/9/preview?in=table" alt="Prophase"></td></tr></table>
+<h3>Videos</h3>
+<iframe src="/media_attachments_iframe/10?type=video" title="Lab safety" width="320" height="180"></iframe>
+<iframe src="/media_objects_iframe/m-demo1?type=video" title="Recorded lecture"></iframe>
+<iframe src="https://www.youtube.com/embed/jNQXAC9IVRw" title="At the zoo" width="560" height="315"></iframe>
+<iframe src="https://player.vimeo.com/video/22439234" title="The Mountain"></iframe>
+<audio controls src="/courses/101/files/11/download" title="Pronunciation guide"></audio>
+<iframe src="https://video.example.com/embed/welcome" title="Welcome video"></iframe>
+<img src="/tracker.gif?open=8007" width="1" height="1">`
 
 /** A course's assignment groups, grade settings and totals, from mock-grades.json. */
 function gradeData(id: number) {
@@ -264,7 +290,7 @@ type Fixtures = ReturnType<typeof fixtures>
 /** Courses starred in Canvas when the mock runs with `starred: true`. */
 const STARRED = new Set([101, 102, 103, 104])
 
-function fixtures(now: Date) {
+function fixtures(now: Date, files: string) {
   const fall = { name: 'Fall 2026', end_at: at(now, 20, 0) }
   const courses = [
     {
@@ -510,10 +536,18 @@ function fixtures(now: Date) {
       message: [
         '<h3>This week</h3><ol><li>Read chapter 8 before Tuesday.</li><li>Lab 6 is on Thursday:<ul><li>Bring goggles</li><li>Print the worksheet</li></ul></li></ol>',
         '<p>Here&rsquo;s the setup for the bench:</p><p><img src="/courses/101/files/701/preview?verifier=mock" alt="Lab 6 bench setup"></p>',
-        '<p>Watch this before lab:</p><iframe src="https://www.youtube.com/embed/mock123" title="Pipetting basics" width="560" height="315"></iframe>',
+        '<p>Watch this before lab:</p><iframe src="https://www.youtube.com/embed/jNQXAC9IVRw" title="Pipetting basics" width="560" height="315"></iframe>',
         '<p>Use this to log your readings:</p><pre>time (min)  absorbance\n0           0.00\n5           0.12</pre>'
       ].join(''),
       attachments: [{ id: 702, display_name: 'Lab 6 worksheet.pdf', url: '/files/702/download?verifier=mock', size: 184320 }]
+    },
+    {
+      id: 8007,
+      title: 'Week 3 pictures and videos',
+      context_code: 'course_101',
+      posted_at: at(now, -18, 9),
+      user_name: 'Prof. Rivera',
+      message: mediaMessage(files)
     },
     {
       id: 8006,
@@ -832,6 +866,26 @@ function paginate(req: IncomingMessage, res: ServerResponse, origin: string, ite
   send(res, 200, slice, links.length ? { Link: links.join(',') } : {})
 }
 
+/** Sends a picture or video, or the part of it the request asks for, which Apple's player needs. */
+function sendMedia(req: IncomingMessage, res: ServerResponse, name: string) {
+  const body = readFileSync(join(__dirname, 'mock-media', name))
+  const type = name.endsWith('.png') ? 'image/png' : name.endsWith('.m4a') ? 'audio/mp4' : 'video/mp4'
+  const range = req.headers.range?.match(/^bytes=(\d+)-(\d*)$/)
+  if (!range) {
+    res.writeHead(200, { 'Content-Type': type, 'Content-Length': body.length, 'Accept-Ranges': 'bytes' })
+    return res.end(body)
+  }
+  const start = Number(range[1])
+  const end = Math.min(range[2] ? Number(range[2]) : Infinity, body.length - 1)
+  res.writeHead(206, {
+    'Content-Type': type,
+    'Content-Length': end - start + 1,
+    'Content-Range': `bytes ${start}-${end}/${body.length}`,
+    'Accept-Ranges': 'bytes'
+  })
+  res.end(body.subarray(start, end + 1))
+}
+
 export interface MockOptions {
   /** Whether some courses are starred in Canvas (default true). */
   starred?: boolean
@@ -846,8 +900,35 @@ export function startMockCanvas(
 
   const server = createServer((req, res) => {
     const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+    // The same server by another name, so to the app it's another site: where Canvas keeps files.
+    const files = origin.replace('127.0.0.1', 'localhost')
     const url = new URL(req.url ?? '/', origin)
+    if (req.headers.host?.startsWith('localhost')) {
+      const leaked = req.headers.authorization ? ' SENT THE TOKEN' : ''
+      requests.push(`${req.method} ${files}${url.pathname}${url.search}${leaked}`)
+      if (leaked) return send(res, 400, { error: 'The token must never come here.' })
+      if (url.pathname === '/files/cell.png' || url.pathname === '/offsite/campus.png') return sendMedia(req, res, 'cell.png')
+      if (url.pathname === '/files/clip.mp4') return sendMedia(req, res, 'clip.mp4')
+      if (url.pathname === '/files/tone.m4a') return sendMedia(req, res, 'tone.m4a')
+      return send(res, 404, { error: 'not found' })
+    }
     requests.push(`${req.method} ${url.pathname}${url.search}`)
+
+    // Like Canvas, anyone can ask where a recording's versions are.
+    if (url.pathname === '/media_objects/m-demo1/info') {
+      return send(res, 200, {
+        media_id: 'm-demo1',
+        media_sources: [
+          { content_type: 'video/webm', bitrate: '900000', url: `${files}/files/clip.webm` },
+          { content_type: 'video/mp4', bitrate: '500000', url: `${files}/files/clip.mp4?recording=1` }
+        ]
+      })
+    }
+    // Canvas only takes the token under /api/. Everywhere else it sends you to sign in.
+    if (!url.pathname.startsWith('/api/')) {
+      res.writeHead(200, { 'Content-Type': 'text/html' })
+      return res.end('<!doctype html><title>Log in to Canvas</title>')
+    }
 
     if (req.headers.authorization !== `Bearer ${MOCK_TOKEN}`) {
       // Canvas sends this header only for a bad token, not for pages you aren't allowed to see.
@@ -855,8 +936,16 @@ export function startMockCanvas(
     }
 
     const now = new Date()
-    const data = fixtures(now)
+    const data = fixtures(now, files)
     const path = url.pathname
+
+    const fileMatch = path.match(/^\/api\/v1\/files\/(\d+)\/public_url$/)
+    if (fileMatch) {
+      const name = { 9: 'cell.png', 10: 'clip.mp4', 11: 'tone.m4a', 701: 'cell.png' }[fileMatch[1]]
+      return name
+        ? send(res, 200, { public_url: `${files}/files/${name}?signature=${fileMatch[1]}` })
+        : send(res, 404, { errors: [{ message: 'The specified resource does not exist.' }] })
+    }
 
     // Like Canvas, these fields only come back when the request asks for them.
     const presentCourse = (c: (typeof data.courses)[number], includes: string[]) => {

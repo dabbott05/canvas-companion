@@ -3,7 +3,7 @@ import Foundation
 
 /// Rich text as short lines that read like Markdown, so tests can say what they expect:
 /// "## Heading", "**bold** _italic_ `code` ~~struck~~ [link](url)", "- item", "> quote",
-/// "| *header | cell |", "image: description <url>" and "embed: title <url>".
+/// "| *header | cell |", "image: description <url>", "video: title <url>" and "embed: title <url>".
 func outline(_ text: RichText) -> [String] {
     outline(text.blocks)
 }
@@ -27,13 +27,13 @@ func outline(_ blocks: [RichText.Block]) -> [String] {
         case .table(let table):
             table.rows.map { row in
                 "| " + row.map { cell in
-                    (cell.isHeader ? "*" : "") + markdown(cell.text) + (cell.columns > 1 ? " (\(cell.columns))" : "")
+                    (cell.isHeader ? "*" : "") + outline(cell.blocks).joined(separator: " / ") + (cell.columns > 1 ? " (\(cell.columns))" : "")
                 }.joined(separator: " | ") + " |"
             }
         case .rule:
             ["---"]
-        case .image(let image):
-            ["image: \(image.description) <\(image.url.absoluteString)>" + (image.isOnCanvas ? "" : " elsewhere")]
+        case .media(let media):
+            ["\(media.kind): \(media.name ?? "no name") <\(media.link.absoluteString)>" + (media.isLinked ? " linked" : "") + (media.site == nil ? "" : " elsewhere")]
         case .embed(let embed):
             ["embed: \(embed.title) <\(embed.url.absoluteString)>"]
         }
@@ -60,10 +60,21 @@ func links(_ blocks: [RichText.Block]) -> [URL] {
         case .paragraph(let text), .heading(_, let text): text.runs.compactMap(\.link)
         case .list(let list): list.items.flatMap(links)
         case .quote(let inner): links(inner)
-        case .table(let table): table.rows.joined().flatMap { $0.text.runs.compactMap(\.link) }
-        case .image(let image): [image.url]
+        case .table(let table): table.rows.joined().flatMap { links($0.blocks) }
+        case .media(let media): [media.link] + media.addresses
         case .embed(let embed): [embed.url]
         case .code, .rule: []
+        }
+    }
+}
+
+extension CanvasMedia {
+    /// Every address it could load from.
+    var addresses: [URL] {
+        switch source {
+        case .canvasFile(_, let url), .web(let url): [url]
+        case .player(let player): [player.url]
+        case .canvasRecording: []
         }
     }
 }

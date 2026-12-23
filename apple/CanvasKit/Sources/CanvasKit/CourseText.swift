@@ -73,7 +73,7 @@ extension CourseAnnouncement {
         // The preview is the message's words: not the titles of images and videos, or code.
         let words = RichText(blocks: message.blocks.filter { block in
             switch block {
-            case .image, .embed, .code, .rule: false
+            case .media, .embed, .code, .rule: false
             default: true
             }
         })

@@ -13,7 +13,7 @@ Tap a course to open its page: the grade, what's next, the latest announcement, 
 - **Grades** shows the course total and letter Canvas reports, each assignment group's score with its weight and drop rules, which scores were dropped, the grading scale, and class statistics if your instructor allows them. A grade that's marked but not posted says so instead of showing as zero, and a course whose total is hidden says that too.
 - **What-if grades**: on the Grades page, type a score for any assignment, or fill a group's ungraded work with one percent, and the total, letter and group scores update as you type. Reset puts Canvas's grades back. **What do I need?** takes a letter or a percent to aim for and the work that's left, and gives the lowest score that gets there: one score for one assignment, or the same percent on each for several, with a table of what the last one needs for each score on the others. It says when the grade is already safe or out of reach, and which work the drop rules could leave out. In a group that drops both its lowest and highest scores a higher score can lower the grade, so there it says the answer is only a guide. What-if scores stay until you quit the app and are never saved or sent to Canvas. Both are off for a course whose total is hidden.
 
-Announcements, the syllabus, pages and assignment instructions are written in Canvas as web pages. The app shows their headings, lists, tables, quotes, code and links as native text instead of loading the page, so nothing in them can run, track you, or load from the web. Links open in your browser. Images and embedded videos show as links to open; this also keeps your token away from other sites. A Canvas equation shows as its LaTeX.
+Announcements, the syllabus, pages and assignment instructions are written in Canvas as web pages. The app shows their headings, lists, tables, quotes, code and links as native text instead of loading the page, so nothing in them can run or track you. Links open in your browser. A Canvas equation shows as its LaTeX. [Pictures and videos](#pictures-and-videos-from-canvas) show in the app.
 
 With a keyboard, Esc goes back a page.
 
@@ -39,7 +39,7 @@ The app keeps a copy of your last dashboard on the device, so it opens straight 
 npm run mock:canvas   # from the repo root: fake Canvas on port 4010
 ```
 
-Then either connect in the app to `http://127.0.0.1:4010` with the token `mock-token`, or turn on the `CANVAS_DEV_BASE_URL` and `CANVAS_DEV_TOKEN` variables in the scheme (Product → Scheme → Edit Scheme → Run → Arguments). Plain http is only accepted for `localhost`, `127.0.0.1` and `[::1]`, so this works without opening up anything else. Every real Canvas address needs https.
+Then either connect in the app to `http://127.0.0.1:4010` with the token `mock-token`, or turn on the `CANVAS_DEV_BASE_URL` and `CANVAS_DEV_TOKEN` variables in the scheme (Product → Scheme → Edit Scheme → Run → Arguments). Plain http is only accepted for `localhost`, `127.0.0.1` and `[::1]`, so this works without opening up anything else. Use `127.0.0.1` for the mock: it plays a second site at `localhost`, where pictures and videos live, and refuses the token there. Every real Canvas address needs https.
 
 ## Signing
 
@@ -102,7 +102,8 @@ With the mock Canvas running, use `http://127.0.0.1:4010` and `mock-token`. For 
   - `GradeCheck.swift`: compares the engine's grade with the total Canvas shows, for every course. `Sources/GradeCheckTool` is the `grade-check` command that prints it.
   - `CourseText.swift`: a course's announcements, with their attachments and whether Canvas marks them unread, and its syllabus.
   - `CourseModules.swift`, `WikiPages.swift`, `CourseFiles.swift`: a course's modules with their items, your progress and why anything is locked (`ContentLock`); its pages; and its folders and files, without the hidden ones.
-  - `HTMLParser.swift`, `RichText.swift`: reads the HTML that instructors write in Canvas, however messy, and keeps only what's safe to show: text, headings, lists, tables, quotes, code, and http, https and mailto links. Scripts, styles, forms, hidden text and tracking pixels are dropped. Images and embeds become links.
+  - `HTMLParser.swift`, `RichText.swift`: reads the HTML that instructors write in Canvas, however messy, and keeps only what's safe to show: text, headings, lists, tables, quotes, code, and http, https and mailto links. Scripts, styles, forms, hidden text and tracking pixels are dropped. Pictures and videos become `CanvasMedia`, and other embedded pages become links.
+  - `CanvasMedia.swift`: the pictures, videos and recordings in a page, and how each one loads (see below).
   - `CourseColors.swift`, `HTMLText.swift`: course colors, and turning Canvas HTML into plain text for previews and the syllabus check.
 - `CanvasCompanion/`: the SwiftUI app.
   - `AppModel.swift`: what's on screen (loading, connect, dashboard, error), plus refresh, connect and disconnect. It shows the saved dashboard first, and the Offline banner when Canvas can't be reached.
@@ -114,8 +115,18 @@ With the mock Canvas running, use `http://127.0.0.1:4010` and `mock-token`. For 
   - `AnnouncementsView.swift`, `SyllabusView.swift`: the Announcements, announcement and Syllabus pages.
   - `ModulesView.swift`, `PagesView.swift`, `FilesView.swift`: the Modules, Pages, page and Files pages.
   - `RichTextView.swift`: shows a `RichText` (an announcement, the syllabus, a page, instructions) with native views.
+  - `CanvasMediaView.swift`: the pictures and players in it.
   - `SetupView.swift`: the connect screen. Settings on the dashboard opens it too, with Cancel and Disconnect.
 - `project.yml`, `Config/`: the XcodeGen spec and build settings.
+
+### Pictures and videos from Canvas
+
+- Pictures on your Canvas site load by themselves. A picture on another site waits until you tap Show, because loading it tells that site you opened the page.
+- Videos and audio wait for Play. Canvas files, Canvas recordings and direct links play in Apple's player.
+- YouTube and Vimeo play in a small web view, the only one in the app. It holds their player and nothing else, and forgets its cookies when you leave.
+- Other embeds (Panopto, Kaltura, Canvas Studio) are links for now, since they often need you to sign in.
+- The token only goes to Canvas's API. The app asks the API for a file's temporary address, then loads that address without the token.
+- Anything that won't load becomes a link. Pictures are kept in memory only.
 
 Ported from the Electron app:
 

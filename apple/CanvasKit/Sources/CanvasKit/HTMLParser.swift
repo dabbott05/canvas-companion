@@ -352,7 +352,7 @@ private let entityTable: [String: String] = [
     "amp": "&", "lt": "<", "gt": ">", "quot": "\"", "apos": "'", "nbsp": "\u{A0}",
     "rsquo": "\u{2019}", "lsquo": "\u{2018}", "rdquo": "\u{201D}", "ldquo": "\u{201C}", "sbquo": "\u{201A}", "bdquo": "\u{201E}",
     "ndash": "\u{2013}", "mdash": "\u{2014}", "hellip": "\u{2026}", "bull": "\u{2022}", "middot": "\u{B7}",
-    "copy": "\u{A9}", "reg": "\u{AE}", "trade": "\u{2122}", "deg": "\u{B0}", "plusmn": "\u{B1}", "times": "\u{D7}",
+    "copy": "\u{A9}", "reg": "\u{AE}", "trade": "\u{2122}", "deg": "\u{B0}", "plusmn": "\u{B1}", "minus": "\u{2212}", "times": "\u{D7}",
     "divide": "\u{F7}", "frac12": "\u{BD}", "frac14": "\u{BC}", "frac34": "\u{BE}", "sup2": "\u{B2}", "sup3": "\u{B3}",
     "micro": "\u{B5}", "para": "\u{B6}", "sect": "\u{A7}", "laquo": "\u{AB}", "raquo": "\u{BB}", "cent": "\u{A2}",
     "pound": "\u{A3}", "euro": "\u{20AC}", "yen": "\u{A5}", "le": "\u{2264}", "ge": "\u{2265}", "ne": "\u{2260}",

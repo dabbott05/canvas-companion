@@ -78,6 +78,7 @@ struct CourseSubpage<Value: Sendable, Content: View>: View {
                 .padding(16)
                 .frame(maxWidth: 1100)
                 .frame(maxWidth: .infinity)
+                .environment(\.mediaLibrary, page.media)
             }
             .background(Palette.page)
             .navigationTitle(subpage.title)
