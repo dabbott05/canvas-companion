@@ -392,3 +392,154 @@ func parseCanvasDate(_ text: String?) -> Date? {
     if let date = try? Date(text, strategy: .iso8601) { return date }
     return try? Date(text, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))
 }
+
+// MARK: - Modules, pages and files
+
+/// Why Canvas won't open something for you: the date it opens, the module it's waiting on, or
+/// the date it closed. Canvas sends one of these, depending on the reason.
+struct RawLockInfo: Decodable, Sendable {
+    struct Module: Decodable, Sendable {
+        let id: Int?
+        let name: String?
+    }
+
+    let unlockAt: String?
+    let lockAt: String?
+    let contextModule: Lenient<Module>?
+}
+
+struct RawModule: Decodable, Sendable {
+    let id: Int
+    let name: String
+    let position: Int?
+    let unlockAt: String?
+    let requireSequentialProgress: Bool?
+    /// "all" or "one".
+    let requirementType: String?
+    let prerequisiteModuleIds: [Int]?
+    /// Your progress: "locked", "unlocked", "started" or "completed". Only for students.
+    let state: String?
+    let itemsCount: Int?
+    /// Left out when the module has more than 100 items. They load on their own then.
+    var items: [Lenient<RawModuleItem>]?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, position, unlockAt, requireSequentialProgress, requirementType, prerequisiteModuleIds, state, itemsCount, items
+    }
+
+    // Everything but the id and name is only shown, so an odd value doesn't lose the module.
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        position = c.soft(Int.self, forKey: .position)
+        unlockAt = c.soft(String.self, forKey: .unlockAt)
+        requireSequentialProgress = c.soft(Bool.self, forKey: .requireSequentialProgress)
+        requirementType = c.soft(String.self, forKey: .requirementType)
+        prerequisiteModuleIds = c.soft([Int].self, forKey: .prerequisiteModuleIds)
+        state = c.soft(String.self, forKey: .state)
+        itemsCount = c.soft(Int.self, forKey: .itemsCount)
+        items = c.soft([Lenient<RawModuleItem>].self, forKey: .items)
+    }
+}
+
+struct RawModuleItem: Decodable, Sendable {
+    struct Requirement: Decodable, Sendable {
+        /// "must_view", "must_submit", "must_contribute", "min_score", "min_percentage" or "must_mark_done".
+        let type: String?
+        let minScore: Double?
+        let minPercentage: Double?
+        /// Only for students.
+        let completed: Bool?
+
+        enum CodingKeys: String, CodingKey {
+            case type, minScore, minPercentage, completed
+        }
+
+        init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            type = c.soft(String.self, forKey: .type)
+            // Scores can come as text.
+            minScore = c.soft(Double.self, forKey: .minScore) ?? c.soft(String.self, forKey: .minScore).flatMap(Double.init)
+            minPercentage = c.soft(Double.self, forKey: .minPercentage) ?? c.soft(String.self, forKey: .minPercentage).flatMap(Double.init)
+            completed = c.soft(Bool.self, forKey: .completed)
+        }
+    }
+
+    /// From the assignment, page or file the item points to.
+    struct Details: Decodable, Sendable {
+        let dueAt: String?
+        let pointsPossible: Double?
+        let lockedForUser: Bool?
+        let lockInfo: Lenient<RawLockInfo>?
+
+        enum CodingKeys: String, CodingKey {
+            case dueAt, pointsPossible, lockedForUser, lockInfo
+        }
+
+        init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            dueAt = c.soft(String.self, forKey: .dueAt)
+            pointsPossible = c.soft(Double.self, forKey: .pointsPossible)
+            lockedForUser = c.soft(Bool.self, forKey: .lockedForUser)
+            lockInfo = c.soft(Lenient<RawLockInfo>.self, forKey: .lockInfo)
+        }
+    }
+
+    let id: Int
+    let title: String?
+    /// "Assignment", "Quiz", "Discussion", "Page", "File", "ExternalUrl", "ExternalTool" or "SubHeader".
+    let type: String?
+    let position: Int?
+    let indent: Int?
+    /// The assignment's id for an assignment. Pages have `pageUrl` instead.
+    let contentId: Int?
+    let pageUrl: String?
+    /// The item in Canvas, in its module.
+    let htmlUrl: String?
+    /// Where a link item goes.
+    let externalUrl: String?
+    let completionRequirement: Lenient<Requirement>?
+    let contentDetails: Lenient<Details>?
+}
+
+struct RawWikiPage: Decodable, Sendable {
+    /// The page's name in its address ("lab-safety"). Canvas uses it instead of an id.
+    let url: String
+    let title: String?
+    let updatedAt: String?
+    let frontPage: Bool?
+    let htmlUrl: String?
+    /// Only when one page is asked for, and not while it's locked for you.
+    let body: String?
+    let lockedForUser: Bool?
+    let lockInfo: Lenient<RawLockInfo>?
+}
+
+struct RawFolder: Decodable, Sendable {
+    let id: Int
+    let name: String?
+    /// nil for the course's top folder.
+    let parentFolderId: Int?
+    let updatedAt: String?
+    let position: Int?
+    let lockedForUser: Bool?
+    let hiddenForUser: Bool?
+    let unlockAt: String?
+    let lockAt: String?
+}
+
+struct RawFile: Decodable, Sendable {
+    let id: Int
+    let folderId: Int?
+    let displayName: String?
+    let filename: String?
+    let size: Int?
+    let modifiedAt: String?
+    let updatedAt: String?
+    /// Canvas's kind of file: "pdf", "doc", "ppt", "image", "video"…
+    let mimeClass: String?
+    let lockedForUser: Bool?
+    let hiddenForUser: Bool?
+    let lockInfo: Lenient<RawLockInfo>?
+}

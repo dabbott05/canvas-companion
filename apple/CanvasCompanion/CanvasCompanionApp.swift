@@ -26,6 +26,12 @@ enum Route: Hashable {
     case announcements(courseID: Int)
     case announcement(courseID: Int, announcementID: Int)
     case syllabus(courseID: Int)
+    case modules(courseID: Int)
+    case pages(courseID: Int)
+    /// A page by its name in its address ("lab-safety").
+    case page(courseID: Int, url: String)
+    /// A folder of files; nil for the course's top folder.
+    case files(courseID: Int, folderID: Int?)
 }
 
 struct RootView: View {
@@ -44,6 +50,10 @@ struct RootView: View {
                 case .announcements(let id): AnnouncementsView(courseID: id)
                 case .announcement(let courseID, let announcementID): AnnouncementView(courseID: courseID, announcementID: announcementID)
                 case .syllabus(let id): SyllabusView(courseID: id)
+                case .modules(let id): ModulesView(courseID: id)
+                case .pages(let id): PagesView(courseID: id)
+                case .page(let courseID, let url): WikiPageView(courseID: courseID, url: url)
+                case .files(let courseID, let folderID): FilesView(courseID: courseID, folderID: folderID)
                 }
             }
         }
