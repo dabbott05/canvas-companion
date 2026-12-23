@@ -24,6 +24,15 @@ public struct ContentLock: Sendable, Equatable {
         self.module = module
         self.closedAt = closedAt
     }
+
+    /// The lock as it stands at `now`: an opening date that's passed, or a closing date still to
+    /// come, isn't why it's locked. Canvas can send both dates for a folder that has closed.
+    public func asOf(_ now: Date) -> ContentLock {
+        var lock = self
+        lock.unlockAt = unlockAt.flatMap { $0 > now ? $0 : nil }
+        lock.closedAt = closedAt.flatMap { $0 <= now ? $0 : nil }
+        return lock
+    }
 }
 
 public struct CourseModule: Sendable, Equatable, Identifiable {
@@ -117,12 +126,13 @@ extension CanvasClient {
 extension CourseModule {
     static func list(_ raw: [RawModule], courseID: Int, baseURL: URL, now: Date) -> [CourseModule] {
         let names = Dictionary(raw.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+        let completed = Set(raw.filter { $0.state == "completed" }.map(\.id))
         return raw
             .sorted { ($0.position ?? .max, $0.id) < ($1.position ?? .max, $1.id) }
-            .map { CourseModule($0, names: names, courseID: courseID, baseURL: baseURL, now: now) }
+            .map { CourseModule($0, names: names, completed: completed, courseID: courseID, baseURL: baseURL, now: now) }
     }
 
-    init(_ raw: RawModule, names: [Int: String], courseID: Int, baseURL: URL, now: Date) {
+    init(_ raw: RawModule, names: [Int: String], completed: Set<Int>, courseID: Int, baseURL: URL, now: Date) {
         id = raw.id
         name = raw.name
         state = switch raw.state {
@@ -139,7 +149,9 @@ extension CourseModule {
         url = link?.url ?? baseURL
         if state == .locked {
             let unlockAt = parseCanvasDate(raw.unlockAt).flatMap { $0 > now ? $0 : nil }
-            lock = ContentLock(unlockAt: unlockAt, prerequisites: (raw.prerequisiteModuleIds ?? []).compactMap { names[$0] })
+            // Only the modules still to complete: the ones you've done aren't holding it back.
+            let waitingFor = (raw.prerequisiteModuleIds ?? []).filter { !completed.contains($0) }
+            lock = ContentLock(unlockAt: unlockAt, prerequisites: waitingFor.compactMap { names[$0] })
         } else {
             lock = nil
         }

@@ -322,6 +322,7 @@ extension Format {
     /// Why something's locked, in words: "Unlocks Dec 23 at 9:00 AM", "Unlocks once you've
     /// completed “Week 2”", "Closed Dec 1 at 11:59 PM", or just "Locked".
     static func lock(_ lock: ContentLock, now: Date) -> String {
+        let lock = lock.asOf(now)
         let waitingFor: String? = if !lock.prerequisites.isEmpty {
             "once you've completed \(lock.prerequisites.map { "\u{201C}\($0)\u{201D}" }.formatted(.list(type: .and)))"
         } else if lock.afterPreviousItems {

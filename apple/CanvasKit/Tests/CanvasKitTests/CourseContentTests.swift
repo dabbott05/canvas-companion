@@ -42,11 +42,12 @@ private enum ContentFixture {
              "completion_requirement": {"type": "must_view", "completed": true}},
             {"id": 14, "position": 4, "title": "Bad link", "type": "ExternalUrl", "external_url": "javascript:alert(1)",
              "html_url": "/api/v1/courses/401/module_item_redirect/14"},
-            {"id": 15, "position": 5, "title": "", "type": "ExternalTool", "content_id": 3, "html_url": "/courses/401/modules/items/15"},
+            {"id": 15, "position": 5, "title": "", "type": "ExternalTool", "content_id": 3, "html_url": "/courses/401/modules/items/15",
+             "content_details": {"locked_for_user": true, "lock_info": {"unlock_at": "2026-12-23T14:00:00Z", "context_module": {"id": 1, "name": "Week 1"}}}},
             {"id": "not a number", "title": "Broken"}
           ]},
          {"id": 4, "name": "Final review", "position": 4, "state": "locked", "unlock_at": "2026-12-01T05:00:00Z",
-          "prerequisite_module_ids": [3, 999], "items_count": 1, "items": [
+          "prerequisite_module_ids": [1, 3, 999], "items_count": 1, "items": [
             {"id": 41, "position": 1, "title": "Review guide", "type": "Page", "page_url": "review-guide",
              "html_url": "/courses/401/modules/items/41",
              "content_details": {"locked_for_user": true, "lock_info": {"context_module": {"id": 4, "name": "Final review"}}}}
@@ -96,6 +97,8 @@ private enum ContentFixture {
          {"id": 304, "name": "Answers", "parent_folder_id": 300, "hidden_for_user": true},
          {"id": 305, "name": "Inside answers", "parent_folder_id": 304},
          {"id": 306, "name": "Exams", "parent_folder_id": 300, "locked_for_user": true, "unlock_at": "2027-01-05T14:00:00Z"},
+         {"id": 307, "name": "Old quizzes", "parent_folder_id": 300, "locked_for_user": true,
+          "unlock_at": "2026-11-12T14:00:00Z", "lock_at": "2026-12-15T05:00:00Z"},
          {"id": "odd"}]
         """
 
@@ -168,12 +171,13 @@ struct CourseContentTests {
     @Test("Locked modules and items say when they unlock")
     func locks() async throws {
         let modules = try await ContentFixture.canvas(ContentFixture.normal).client().modules(courseID: 401, now: now)
-        let week2 = modules[1], week3 = modules[2], review = modules[3]
+        let week1 = modules[0], week2 = modules[1], week3 = modules[2], review = modules[3]
 
         // Items that are open have no lock.
         #expect(week2.items[0].lock == nil && week2.items[1].lock == nil && modules[0].lock == nil)
-        // Waiting for the items before it in an in-order module.
+        // Waiting for the items before it in an in-order module, but not in one you can do in any order.
         #expect(week2.items[2].lock == ContentLock(afterPreviousItems: true))
+        #expect(week1.items[4].lock == ContentLock(unlockAt: date("2026-12-23T14:00:00Z")))
         // Opens on a date, or closed on one.
         #expect(week2.items[3].lock == ContentLock(unlockAt: date("2026-12-23T14:00:00Z")))
         #expect(week2.items[4].lock == ContentLock(closedAt: date("2026-12-01T05:00:00Z")))
@@ -182,9 +186,18 @@ struct CourseContentTests {
         let week3Lock = ContentLock(unlockAt: date("2026-12-28T05:00:00Z"), prerequisites: ["Week 2"])
         #expect(week3.lock == week3Lock)
         #expect(week3.items[0].lock == week3Lock)
-        // A date that's passed isn't the reason; a module that no longer exists is left out.
+        // A date that's passed isn't the reason; a module you've completed (Week 1) or that no
+        // longer exists is left out.
         #expect(review.lock == ContentLock(prerequisites: ["Week 3"]))
         #expect(review.items[0].lock == ContentLock(prerequisites: ["Week 3"]))
+    }
+
+    @Test("A lock as it stands now: only an opening date still to come, and a closing date that's passed")
+    func lockAsOf() {
+        let before = date("2026-12-01T05:00:00Z"), after = date("2027-01-05T05:00:00Z")
+        let lock = ContentLock(unlockAt: before, prerequisites: ["Week 2"], module: "Labs", closedAt: after)
+        #expect(lock.asOf(now) == ContentLock(prerequisites: ["Week 2"], module: "Labs"))
+        #expect(ContentLock(unlockAt: after, closedAt: before).asOf(now) == ContentLock(unlockAt: after, closedAt: before))
     }
 
     @Test("A module with too many items to come inline gets them on their own")
@@ -239,10 +252,15 @@ struct CourseContentTests {
         let base = canvas.baseURL.absoluteString
 
         #expect(files.rootID == 300)
-        #expect(files.subfolders(of: 300).map(\.name) == ["Exams", "Lectures"])
+        #expect(files.subfolders(of: 300).map(\.name) == ["Exams", "Lectures", "Old quizzes"])
         #expect(files.subfolders(of: 301).map(\.name) == ["Week 2", "Week 10"])
         #expect(files.folders[304] == nil && files.folders[305] == nil)
         #expect(files.folders[306]?.lock == ContentLock(unlockAt: date("2027-01-05T14:00:00Z")))
+        // Canvas sends both dates for a folder that opened and has closed again: it's closed, not
+        // waiting to open on a date that's passed.
+        let closed = try #require(files.folders[307]?.lock)
+        #expect(closed.asOf(now) == ContentLock(closedAt: date("2026-12-15T05:00:00Z")))
+        #expect(files.folders[306]?.lock?.asOf(now) == files.folders[306]?.lock)
         #expect(files.path(to: 302).map(\.name) == ["Lectures", "Week 10"])
         #expect(files.path(to: 300).isEmpty)
         #expect(files.count(in: 301) == 2)
