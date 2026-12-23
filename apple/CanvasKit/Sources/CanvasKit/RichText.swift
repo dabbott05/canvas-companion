@@ -2,8 +2,9 @@ import Foundation
 
 /// Text an instructor wrote in Canvas (an announcement, the syllabus, an assignment's
 /// instructions), ready to show. It's built from Canvas's HTML by keeping only the kinds of
-/// content in `Block`, so scripts, styles, forms and anything else never get through, and
-/// nothing in it loads on its own: images and embedded videos become links you choose to open.
+/// content in `Block`, so scripts, styles, forms and anything else never get through. Reading it
+/// loads nothing: a picture or video becomes a `CanvasMedia`, which the app loads with a
+/// `MediaLibrary`, and other embedded pages become links you choose to open.
 public struct RichText: Sendable, Equatable {
     public enum Block: Sendable, Equatable {
         /// Text with bold, italic, code, strikethrough and links. Line breaks are "\n".
@@ -17,9 +18,9 @@ public struct RichText: Sendable, Equatable {
         case table(Table)
         /// A horizontal line.
         case rule
-        /// An image, shown as a link to it.
-        case image(Image)
-        /// A video or other embedded page, shown as a link to it.
+        /// A picture, video or recording.
+        case media(CanvasMedia)
+        /// Another embedded page, shown as a link to it.
         case embed(Embed)
     }
 
@@ -32,21 +33,19 @@ public struct RichText: Sendable, Equatable {
 
     public struct Table: Sendable, Equatable {
         public struct Cell: Sendable, Equatable {
-            public var text: AttributedString
+            public var blocks: [Block]
             public var isHeader: Bool
             /// How many columns the cell spans. Cells under one that spans rows are empty.
             public var columns: Int
+
+            public init(blocks: [Block], isHeader: Bool, columns: Int) {
+                self.blocks = blocks
+                self.isHeader = isHeader
+                self.columns = columns
+            }
         }
 
         public var rows: [[Cell]]
-    }
-
-    public struct Image: Sendable, Equatable {
-        /// The image's description, title or file name.
-        public var description: String
-        public var url: URL
-        /// On your Canvas site, as opposed to somewhere else on the web.
-        public var isOnCanvas: Bool
     }
 
     public struct Embed: Sendable, Equatable {
@@ -90,7 +89,8 @@ public struct RichText: Sendable, Equatable {
         blocks.map(plain).joined(separator: "\n")
     }
 
-    /// Every link in the text, in order, once each: in paragraphs, headings, lists, quotes and tables.
+    /// Every link in the text, in order, once each: in paragraphs, headings, lists, quotes and tables,
+    /// and on pictures.
     public var links: [Link] {
         var found: [Link] = []
         func add(_ text: AttributedString) {
@@ -113,8 +113,12 @@ public struct RichText: Sendable, Equatable {
                 case .paragraph(let text), .heading(_, let text): add(text)
                 case .list(let list): list.items.forEach(visit)
                 case .quote(let inner): visit(inner)
-                case .table(let table): table.rows.joined().forEach { add($0.text) }
-                case .code, .rule, .image, .embed: break
+                case .table(let table): table.rows.joined().forEach { visit($0.blocks) }
+                case .media(let media):
+                    if media.isLinked, !found.contains(where: { $0.url == media.link }) {
+                        found.append(Link(text: media.name ?? "", url: media.link))
+                    }
+                case .code, .rule, .embed: break
                 }
             }
         }
@@ -129,9 +133,9 @@ private func plain(_ block: RichText.Block) -> String {
     case .list(let list): list.items.map { $0.map(plain).joined(separator: "\n") }.joined(separator: "\n")
     case .quote(let blocks): blocks.map(plain).joined(separator: "\n")
     case .code(let code): code
-    case .table(let table): table.rows.map { $0.map { String($0.text.characters) }.joined(separator: "\t") }.joined(separator: "\n")
+    case .table(let table): table.rows.map { $0.map { $0.blocks.map(plain).joined(separator: "\n") }.joined(separator: "\t") }.joined(separator: "\n")
     case .rule: ""
-    case .image(let image): image.description
+    case .media(let media): media.name ?? media.kind.name
     case .embed(let embed): embed.title
     }
 }
@@ -141,6 +145,9 @@ private func plain(_ block: RichText.Block) -> String {
 private struct InlineStyle {
     var intent: InlinePresentationIntent = []
     var link: URL?
+    var script: Script?
+
+    enum Script { case above, below }
 
     func adding(_ more: InlinePresentationIntent) -> InlineStyle {
         var style = self
@@ -217,6 +224,10 @@ private struct RichTextBuilder {
             visit(element.children, inner)
         case "img":
             image(element, style)
+        case "sup", "sub":
+            var inner = style
+            inner.script = name == "sup" ? .above : .below
+            visit(element.children, inner)
         case "ul", "ol":
             flush()
             list(element, style)
@@ -238,19 +249,14 @@ private struct RichTextBuilder {
             blocks.append(.rule)
         case "iframe":
             flush()
-            if let url = webURL(element["src"]) {
-                blocks.append(.embed(RichText.Embed(title: nonEmpty(element["title"]) ?? "Embedded content", url: url)))
-            }
+            if let url = webURL(element["src"]) { embed(element, url) }
         case "video", "audio":
             flush()
             let source = element["src"] ?? element.children.lazy.compactMap { node -> String? in
                 if case .element(let child) = node, child.name == "source" { return child["src"] }
                 return nil
             }.first
-            if let url = webURL(source) {
-                let title = nonEmpty(element["title"]) ?? (name == "video" ? "Video" : "Audio")
-                blocks.append(.embed(RichText.Embed(title: title, url: url)))
-            }
+            if let url = webURL(source) { media(name == "video" ? .video : .audio, element, url, style) }
         case "dt":
             flush()
             visit(element.children, style.adding(.stronglyEmphasized))
@@ -260,7 +266,7 @@ private struct RichTextBuilder {
             visit(element.children, style)
             flush()
         default:
-            // span, font, u, sub, sup and anything unknown: just their content.
+            // span, font, u and anything unknown: just their content.
             visit(element.children, style)
         }
     }
@@ -273,6 +279,11 @@ private struct RichTextBuilder {
         let last = line.characters.last
         if collapsed.hasPrefix(" "), last == nil || last == " " || last == "\n" { collapsed.removeFirst() }
         guard !collapsed.isEmpty else { return }
+        switch style.script {
+        case .above: collapsed = superscript(collapsed)
+        case .below: collapsed = `subscript`(collapsed)
+        case nil: break
+        }
         var run = AttributedString(collapsed)
         if !style.intent.isEmpty { run.inlinePresentationIntent = style.intent }
         if let link = style.link { run.link = link }
@@ -359,7 +370,7 @@ private struct RichTextBuilder {
             var column = 0
             func fillCarried() {
                 while let left = carried[column], left > 0 {
-                    cells.append(RichText.Table.Cell(text: AttributedString(), isHeader: false, columns: 1))
+                    cells.append(RichText.Table.Cell(blocks: [], isHeader: false, columns: 1))
                     carried[column] = left - 1
                     column += 1
                 }
@@ -368,15 +379,15 @@ private struct RichTextBuilder {
                 fillCarried()
                 let columns = min(max(Int(cell["colspan"] ?? "") ?? 1, 1), 50)
                 let rowSpan = min(max(Int(cell["rowspan"] ?? "") ?? 1, 1), 500)
-                let text = flattened(blocks(of: cell.children, style))
-                cells.append(RichText.Table.Cell(text: text, isHeader: cell.name == "th", columns: columns))
+                let content = blocks(of: cell.children, style)
+                cells.append(RichText.Table.Cell(blocks: content, isHeader: cell.name == "th", columns: columns))
                 if rowSpan > 1 {
                     for covered in column ..< column + columns { carried[covered] = rowSpan - 1 }
                 }
                 column += columns
             }
             fillCarried()
-            if cells.contains(where: { !$0.text.characters.isEmpty }) { rows.append(cells) }
+            if cells.contains(where: { !$0.blocks.isEmpty }) { rows.append(cells) }
         }
         if !rows.isEmpty { blocks.append(.table(RichText.Table(rows: rows))) }
     }
@@ -403,51 +414,7 @@ private struct RichTextBuilder {
         return rows
     }
 
-    /// Blocks as one run of text, for a table cell.
-    private func flattened(_ blocks: [RichText.Block]) -> AttributedString {
-        var text = AttributedString()
-        func add(_ piece: AttributedString) {
-            guard !piece.characters.isEmpty else { return }
-            if !text.characters.isEmpty { text += AttributedString("\n") }
-            text += piece
-        }
-        for block in blocks {
-            switch block {
-            case .paragraph(let line), .heading(_, let line):
-                add(line)
-            case .list(let list):
-                for (index, item) in list.items.enumerated() {
-                    add(AttributedString(list.ordered ? "\(list.start + index). " : "• ") + flattened(item))
-                }
-            case .quote(let inner):
-                add(flattened(inner))
-            case .code(let code):
-                var run = AttributedString(code)
-                run.inlinePresentationIntent = .code
-                add(run)
-            case .table(let table):
-                for row in table.rows {
-                    add(row.map(\.text).reduce(into: AttributedString()) { line, cell in
-                        if !line.characters.isEmpty { line += AttributedString("  ") }
-                        line += cell
-                    })
-                }
-            case .rule:
-                break
-            case .image(let image):
-                var run = AttributedString("Image: \(image.description)")
-                run.link = image.url
-                add(run)
-            case .embed(let embed):
-                var run = AttributedString(embed.title)
-                run.link = embed.url
-                add(run)
-            }
-        }
-        return text
-    }
-
-    // MARK: Images and links
+    // MARK: Pictures, videos and links
 
     private mutating func image(_ element: HTMLElement, _ style: InlineStyle) {
         // Canvas's equation editor makes images of LaTeX: show the LaTeX instead.
@@ -459,17 +426,77 @@ private struct RichTextBuilder {
             if let latex { append(latex, style.adding(.code)) }
             return
         }
-        guard !isTrackingPixel(element), !isDecorative(element) else { return }
+        guard !isTrackingPixel(element) else { return }
         guard let url = webURL(element["src"]) else {
             if let alt = nonEmpty(element["alt"]) { append(alt, style.adding(.emphasized)) }
             return
         }
+        // An icon in a sentence would break the sentence up, so it's words instead.
+        if let width = size(element, "width"), let height = size(element, "height"), max(width, height) <= 32 {
+            guard !isDecorative(element) || style.link != nil else { return }
+            var words = style
+            words.link = style.link ?? url
+            append(CanvasMedia.label(CanvasMedia.Kind.image.name, name(of: element, url)), words)
+            return
+        }
+        media(.image, element, url, style)
+    }
+
+    /// A video in a frame, when it's one the app can play. Other embedded pages are links.
+    private mutating func embed(_ element: HTMLElement, _ url: URL) {
+        if let player = EmbeddedPlayer(url) {
+            add(.video, element, url, from: .player(player), InlineStyle())
+        } else if sameOrigin(url, baseURL), let recording = canvasRecording(url) {
+            let type = element["data-media-type"] ?? URLComponents(url: url, resolvingAgainstBaseURL: true)?
+                .queryItems?.first { $0.name == "type" }?.value
+            add(type == "audio" ? .audio : .video, element, url, from: recording, InlineStyle())
+        } else {
+            blocks.append(.embed(RichText.Embed(title: nonEmpty(element["title"]) ?? "Embedded content", url: url)))
+        }
+    }
+
+    private mutating func media(_ kind: CanvasMedia.Kind, _ element: HTMLElement, _ url: URL, _ style: InlineStyle) {
+        add(kind, element, url, from: canvasFile(url).map { .canvasFile(id: $0, original: url) } ?? .web(url), style)
+    }
+
+    private mutating func add(
+        _ kind: CanvasMedia.Kind, _ element: HTMLElement, _ url: URL, from source: CanvasMedia.Source, _ style: InlineStyle
+    ) {
         flush()
-        blocks.append(.image(RichText.Image(
-            description: nonEmpty(element["alt"]) ?? nonEmpty(element["title"]) ?? fileName(url) ?? "Image",
-            url: url,
-            isOnCanvas: url.host()?.lowercased() == baseURL.host()?.lowercased()
+        blocks.append(.media(CanvasMedia(
+            kind: kind,
+            source: source,
+            name: name(of: element, url),
+            isDecorative: kind == .image && isDecorative(element),
+            link: style.link ?? url,
+            isLinked: style.link != nil,
+            width: size(element, "width"),
+            height: size(element, "height"),
+            site: sameOrigin(url, baseURL) ? nil : url.host()
         )))
+    }
+
+    /// The instructor's description or title for it, or its file name.
+    private func name(of element: HTMLElement, _ url: URL) -> String? {
+        nonEmpty(element["alt"]) ?? nonEmpty(element["title"]) ?? (element.name == "iframe" ? nil : fileName(url))
+    }
+
+    /// "/courses/1/files/2/preview" is file 2. Only on your Canvas site: a number in another
+    /// site's address means nothing to Canvas.
+    private func canvasFile(_ url: URL) -> String? {
+        guard sameOrigin(url, baseURL) else { return nil }
+        return (url.path().firstMatch(of: /^(?:\/(?:courses|groups|users)\/[0-9~]+)?\/files\/([0-9]+(?:~[0-9]+)?)(?:\/|$)/)?.1).map(String.init)
+    }
+
+    /// Canvas's own player, which shows either a file or something from its media recorder.
+    private func canvasRecording(_ url: URL) -> CanvasMedia.Source? {
+        if let file = url.path().firstMatch(of: /^\/media_attachments_iframe\/([0-9]+(?:~[0-9]+)?)\/?$/) {
+            return .canvasFile(id: String(file.1), original: url)
+        }
+        if let recording = url.path().firstMatch(of: /^\/media_objects_iframe\/([A-Za-z0-9_-]+)\/?$/) {
+            return .canvasRecording(id: String(recording.1))
+        }
+        return nil
     }
 
     /// A link that can be opened: on the web or an email address. Links within the page
@@ -482,7 +509,7 @@ private struct RichTextBuilder {
         return url
     }
 
-    /// A web address for an image or a video.
+    /// A web address for a picture, a video or another page.
     private func webURL(_ source: String?) -> URL? {
         guard let url = linkURL(source), url.scheme?.lowercased() != "mailto" else { return nil }
         return url
@@ -502,21 +529,33 @@ private func isHidden(_ element: HTMLElement) -> Bool {
 
 /// An image a pixel or two across: used to track who reads a page, not to show anything.
 private func isTrackingPixel(_ element: HTMLElement) -> Bool {
-    func pixels(_ value: String?) -> Double? {
-        guard let value = value?.trimmingCharacters(in: .whitespaces).lowercased() else { return nil }
-        return Double(value.hasSuffix("px") ? String(value.dropLast(2)) : value)
-    }
-    let style = (element["style"] ?? "").lowercased().filter { !$0.isWhitespace }
+    let style = declarations(element)
+    return [element["width"], element["height"], style["width"], style["height"]].compactMap(pixels).contains { $0 <= 2 }
+}
+
+/// The "width" or "height" the HTML gives, in points. Percentages don't count.
+private func size(_ element: HTMLElement, _ side: String) -> Double? {
+    pixels(declarations(element)[side]) ?? pixels(element[side])
+}
+
+private func pixels(_ value: String?) -> Double? {
+    guard let value = value?.trimmingCharacters(in: .whitespaces).lowercased(),
+          let number = Double(value.hasSuffix("px") ? String(value.dropLast(2)) : value), number.isFinite
+    else { return nil }
+    return number
+}
+
+/// What the element's own style says, by name.
+private func declarations(_ element: HTMLElement) -> [String: String] {
     var declared: [String: String] = [:]
-    for declaration in style.split(separator: ";") {
+    for declaration in (element["style"] ?? "").lowercased().filter({ !$0.isWhitespace }).split(separator: ";") {
         let parts = declaration.split(separator: ":", maxSplits: 1)
         if parts.count == 2, declared[String(parts[0])] == nil { declared[String(parts[0])] = String(parts[1]) }
     }
-    let sizes = [element["width"], element["height"], declared["width"], declared["height"]].compactMap(pixels)
-    return sizes.contains { $0 <= 2 }
+    return declared
 }
 
-/// Marked as decoration by the editor, so there's nothing to describe.
+/// Marked as decoration in the editor, so there's nothing for VoiceOver to describe.
 private func isDecorative(_ element: HTMLElement) -> Bool {
     element["role"] == "presentation" || element["data-decorative"] == "true"
 }
@@ -539,4 +578,33 @@ private func trimmed(_ text: AttributedString) -> AttributedString? {
           let last = characters.lastIndex(where: { !$0.isWhitespace })
     else { return nil }
     return AttributedString(text[first ... last])
+}
+
+// MARK: - Raised and lowered text
+
+// Without these, 10<sup>-3</sup> would read "10-3" and H<sub>2</sub>O "H2O".
+
+private let superscripts: [Character: Character] = [
+    "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹",
+    "+": "⁺", "-": "⁻", "−": "⁻", "–": "⁻", "=": "⁼", "(": "⁽", ")": "⁾", "n": "ⁿ", "i": "ⁱ", " ": " "
+]
+private let subscripts: [Character: Character] = [
+    "0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄", "5": "₅", "6": "₆", "7": "₇", "8": "₈", "9": "₉",
+    "+": "₊", "-": "₋", "−": "₋", "–": "₋", "=": "₌", "(": "₍", ")": "₎", " ": " "
+]
+
+private func superscript(_ text: String) -> String {
+    // 1st, 2nd, footnote marks and the like read fine as they are.
+    if text.hasPrefix("[") || ["st", "nd", "rd", "th", "*", "†", "®", "™", "°"].contains(text.lowercased()) { return text }
+    if text == "TM" { return "™" }
+    return script(text, superscripts, mark: "^")
+}
+
+private func `subscript`(_ text: String) -> String { script(text, subscripts, mark: "_") }
+
+/// The small characters when there's one for each, or "^x" and "^(kt)" when there isn't.
+private func script(_ text: String, _ characters: [Character: Character], mark: String) -> String {
+    let small = text.compactMap { characters[$0] }
+    if small.count == text.count { return String(small) }
+    return text.count == 1 ? mark + text : "\(mark)(\(text))"
 }

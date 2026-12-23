@@ -9,6 +9,8 @@ final class FakeCanvas: Sendable {
         var status = 200
         var headers: [String: String] = ["Content-Type": "application/json"]
         var body: String = "{}"
+        /// Sent instead of `body`, for things that aren't text.
+        var data: Data? = nil
         /// Fail the request instead of answering, the way URLSession reports a dropped or cancelled request.
         var failure: URLError? = nil
     }
@@ -84,7 +86,7 @@ final class StubURLProtocol: URLProtocol {
         }
         let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: "HTTP/1.1", headerFields: reply.headers)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(reply.body.utf8))
+        client?.urlProtocol(self, didLoad: reply.data ?? Data(reply.body.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
 

@@ -100,13 +100,13 @@ struct RichTextTests {
             "**Schedule**",
             "| *Week | *Topic |",
             "| 1 | Cells |",
-            "|  | DNA\n• Reading |",
+            "|  | DNA / - Reading |",
             "| Exam (2) |",
             "Boxed note"
         ])
     }
 
-    @Test("Links go to Canvas or the web, images and videos become links, and equations show their LaTeX")
+    @Test("Links go to Canvas or the web, pictures and videos stand on their own, and equations show their LaTeX")
     func linksAndImages() {
         let text = read("""
             <p><a href="/courses/1/pages/intro">Intro</a>, <a href="#top">top</a>, <a href="mailto:prof@school.example.edu">email</a>,
@@ -121,10 +121,11 @@ struct RichTextTests {
             "[Intro](https://school.example.edu/courses/1/pages/intro), top, [email](mailto:prof@school.example.edu), x, y",
             "image: Cell diagram <https://school.example.edu/courses/1/files/5/preview?verifier=abc>",
             "image: lab bench.jpg <https://cdn.example/photos/lab%20bench.jpg> elsewhere",
-            "image: Image <https://school.example.edu/courses/1/files/6/preview>",
+            "image: border.png <https://school.example.edu/border.png>",
+            "image: no name <https://school.example.edu/courses/1/files/6/preview>",
             "Solve `x^2` today, and `y`.",
-            "embed: Video <https://media.example/clip.mp4>",
-            "embed: Audio <https://school.example.edu/files/9/download>"
+            "video: clip.mp4 <https://media.example/clip.mp4> elsewhere",
+            "audio: no name <https://school.example.edu/files/9/download>"
         ])
     }
 
