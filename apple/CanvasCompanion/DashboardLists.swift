@@ -185,25 +185,32 @@ struct AnnouncementList: View {
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(items) { item in
-                    LinkRow(url: item.url) {
-                        HStack(alignment: lines == nil ? .firstTextBaseline : .top, spacing: 10) {
-                            CourseDot(color: colors(item.courseID)).alignedToFirstLine().padding(.top, lines == nil ? 0 : 5)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(item.title).fontWeight(.medium).lineLimit(lines)
-                                Text(meta(item)).font(.caption).foregroundStyle(.secondary).lineLimit(lines)
-                                if !item.snippet.isEmpty {
-                                    Text(item.snippet)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(lines == nil ? 4 : 2) // a preview, so still cut short
-                                        .padding(.top, 2)
-                                }
-                            }
-                            Spacer(minLength: 0)
-                        }
+                    // A course's announcement opens on its own page; one without a course opens in Canvas.
+                    if let courseID = item.courseID {
+                        NavigationRow(route: .announcement(courseID: courseID, announcementID: item.id)) { row(item, lines: lines) }
+                    } else {
+                        LinkRow(url: item.url) { row(item, lines: lines) }
                     }
                 }
             }
+        }
+    }
+
+    private func row(_ item: Announcement, lines: Int?) -> some View {
+        HStack(alignment: lines == nil ? .firstTextBaseline : .top, spacing: 10) {
+            CourseDot(color: colors(item.courseID)).alignedToFirstLine().padding(.top, lines == nil ? 0 : 5)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(item.title).fontWeight(.medium).lineLimit(lines)
+                Text(meta(item)).font(.caption).foregroundStyle(.secondary).lineLimit(lines)
+                if !item.snippet.isEmpty {
+                    Text(item.snippet)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(lines == nil ? 4 : 2) // a preview, so still cut short
+                        .padding(.top, 2)
+                }
+            }
+            Spacer(minLength: 0)
         }
     }
 

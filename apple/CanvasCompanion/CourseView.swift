@@ -247,8 +247,13 @@ private extension CourseTab {
     /// The app's own page for this section, if it has one.
     func route(courseID: Int) -> Route? {
         switch id {
+        case "announcements": .announcements(courseID: courseID)
         case "assignments": .assignments(courseID: courseID)
         case "grades": .grades(courseID: courseID)
+        case "syllabus": .syllabus(courseID: courseID)
+        case "modules": .modules(courseID: courseID)
+        case "pages": .pages(courseID: courseID)
+        case "files": .files(courseID: courseID, folderID: nil)
         default: nil
         }
     }

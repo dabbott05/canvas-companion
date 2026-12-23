@@ -57,14 +57,10 @@ extension CanvasClient {
 
     /// The course's most recent announcement from the last 5 years, or nil if it has none.
     public func latestAnnouncement(courseID: Int, courseName: String, now: Date = .now) async throws(CanvasError) -> Announcement? {
-        let day = Date.ISO8601FormatStyle().year().month().day()
-        let found: [RawAnnouncement] = try await getAll("/api/v1/announcements", query: [
-            URLQueryItem(name: "context_codes[]", value: "course_\(courseID)"),
-            URLQueryItem(name: "latest_only", value: "true"),
-            // Canvas only looks at the last 14 days unless it's given dates.
-            URLQueryItem(name: "start_date", value: now.addingTimeInterval(-5 * 365 * 86_400).formatted(day)),
-            URLQueryItem(name: "end_date", value: now.addingTimeInterval(86_400).formatted(day))
-        ])
+        let found: [RawAnnouncement] = try await getAll(
+            "/api/v1/announcements",
+            query: announcementsQuery(courseID: courseID, now: now, latestOnly: true)
+        )
         let announcements = found.map { announcement(from: $0, courseID: courseID, courseName: courseName) }
         return sortedNewestFirst(announcements, by: { $0.postedAt }).first
     }

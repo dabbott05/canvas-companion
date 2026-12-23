@@ -50,6 +50,25 @@ public final class CoursePage {
     private var assignments: [Int: CoursePart<AssignmentDetails>] = [:]
     public private(set) var loadingAssignments: Set<Int> = []
 
+    /// Every announcement, newest first, for the Announcements page and each announcement's.
+    public private(set) var announcements = CoursePart<[CourseAnnouncement]>()
+    public private(set) var isLoadingAnnouncements = false
+    public private(set) var syllabus = CoursePart<Syllabus>()
+    public private(set) var isLoadingSyllabus = false
+
+    /// The modules, with their items and your progress, for the Modules page.
+    public private(set) var modules = CoursePart<[CourseModule]>()
+    public private(set) var isLoadingModules = false
+    /// The list of pages, for the Pages page.
+    public private(set) var pages = CoursePart<[WikiPageSummary]>()
+    public private(set) var isLoadingPages = false
+    /// Each page, once opened, by its name in its address.
+    private var wikiPages: [String: CoursePart<WikiPage>] = [:]
+    public private(set) var loadingWikiPages: Set<String> = []
+    /// Folders and files, for the Files page.
+    public private(set) var files = CoursePart<CourseFiles>()
+    public private(set) var isLoadingFiles = false
+
     /// What-if scores typed on the Grades page, by assignment. They stay while the app is open,
     /// through refreshes, and are never saved or sent anywhere.
     public var whatIfScores: [Int: Double] = [:]
@@ -73,7 +92,9 @@ public final class CoursePage {
 
     /// Canvas rejected the token for something on any of the course's pages.
     public var isUnauthorized: Bool {
-        let errors = [tabs.error, teachers.error, latestAnnouncement.error, work.error] + assignments.values.map(\.error)
+        let errors = [tabs.error, teachers.error, latestAnnouncement.error, work.error, announcements.error, syllabus.error,
+                      modules.error, pages.error, files.error]
+            + assignments.values.map(\.error) + wikiPages.values.map(\.error)
         return errors.contains { $0?.isUnauthorized == true }
     }
 
@@ -108,11 +129,125 @@ public final class CoursePage {
 
     /// Loads assignments and grades again, keeping what's there until they arrive.
     public func loadWork() async {
-        guard !isLoadingWork else { return }
-        isLoadingWork = true
-        defer { isLoadingWork = false }
         let (client, courseID) = (client, courseID)
-        work.finish(await result { () async throws(CanvasError) in try await client.courseWork(courseID: courseID) })
+        await fill(\.work, loading: \.isLoadingWork) { () async throws(CanvasError) in try await client.courseWork(courseID: courseID) }
+    }
+
+    /// Loads the announcements the first time, and again if they didn't load last time.
+    public func openAnnouncements() async {
+        guard !announcements.isSettled else { return }
+        await loadAnnouncements()
+    }
+
+    /// Loads the announcements for one announcement's page: the first time, and again when that
+    /// one isn't in the list, since it may have been posted after the list loaded.
+    public func openAnnouncement(_ id: Int) async {
+        if announcements.isSettled, announcements.value?.contains(where: { $0.id == id }) != false { return }
+        await loadAnnouncements()
+    }
+
+    /// Loads the announcements again, keeping what's there until they arrive.
+    public func loadAnnouncements() async {
+        let (client, courseID) = (client, courseID)
+        await fill(\.announcements, loading: \.isLoadingAnnouncements) { () async throws(CanvasError) in
+            try await client.announcements(courseID: courseID)
+        }
+    }
+
+    /// Loads the syllabus the first time, and again if it didn't load last time.
+    public func openSyllabus() async {
+        guard !syllabus.isSettled else { return }
+        await loadSyllabus()
+    }
+
+    /// Loads the syllabus again, keeping what's there until it arrives.
+    public func loadSyllabus() async {
+        let (client, courseID) = (client, courseID)
+        await fill(\.syllabus, loading: \.isLoadingSyllabus) { () async throws(CanvasError) in try await client.syllabus(courseID: courseID) }
+    }
+
+    /// Loads the modules the first time, and again if they didn't load last time.
+    public func openModules() async {
+        guard !modules.isSettled else { return }
+        await loadModules()
+    }
+
+    /// Loads the modules again, keeping what's there until they arrive.
+    public func loadModules() async {
+        let (client, courseID) = (client, courseID)
+        await fill(\.modules, loading: \.isLoadingModules) { () async throws(CanvasError) in try await client.modules(courseID: courseID) }
+    }
+
+    /// Loads the list of pages the first time, and again if it didn't load last time.
+    public func openPages() async {
+        guard !pages.isSettled else { return }
+        await loadPages()
+    }
+
+    /// Loads the list of pages again, keeping what's there until it arrives.
+    public func loadPages() async {
+        let (client, courseID) = (client, courseID)
+        await fill(\.pages, loading: \.isLoadingPages) { () async throws(CanvasError) in try await client.pages(courseID: courseID) }
+    }
+
+    /// A page with its text, or an empty part before it's opened.
+    public func wikiPage(_ url: String) -> CoursePart<WikiPage> {
+        wikiPages[url] ?? CoursePart()
+    }
+
+    /// Loads a page the first time it's opened, and again if it didn't load last time.
+    public func openWikiPage(_ url: String) async {
+        guard !wikiPage(url).isSettled else { return }
+        await loadWikiPage(url)
+    }
+
+    /// Loads a page again, keeping what's there until it arrives.
+    public func loadWikiPage(_ url: String) async {
+        let (client, courseID) = (client, courseID)
+        await fill(\.wikiPages, url, loading: \.loadingWikiPages) { () async throws(CanvasError) in
+            try await client.page(courseID: courseID, url: url)
+        }
+    }
+
+    /// Loads the folders and files the first time, and again if they didn't load last time.
+    public func openFiles() async {
+        guard !files.isSettled else { return }
+        await loadFiles()
+    }
+
+    /// Loads the folders and files again, keeping what's there until they arrive.
+    public func loadFiles() async {
+        let (client, courseID) = (client, courseID)
+        await fill(\.files, loading: \.isLoadingFiles) { () async throws(CanvasError) in try await client.files(courseID: courseID) }
+    }
+
+    /// Loads one part, unless it's already loading.
+    private func fill<T: Sendable>(
+        _ part: ReferenceWritableKeyPath<CoursePage, CoursePart<T>>,
+        loading: ReferenceWritableKeyPath<CoursePage, Bool>,
+        _ fetch: @Sendable () async throws(CanvasError) -> T
+    ) async {
+        guard !self[keyPath: loading] else { return }
+        self[keyPath: loading] = true
+        defer { self[keyPath: loading] = false }
+        let loaded = await result(fetch)
+        self[keyPath: part].finish(loaded)
+    }
+
+    /// Loads one of a kind of part, like one assignment's page, unless it's already loading.
+    private func fill<Key: Hashable & Sendable, T: Sendable>(
+        _ parts: ReferenceWritableKeyPath<CoursePage, [Key: CoursePart<T>]>,
+        _ key: Key,
+        loading: ReferenceWritableKeyPath<CoursePage, Set<Key>>,
+        _ fetch: @Sendable () async throws(CanvasError) -> T
+    ) async {
+        guard !self[keyPath: loading].contains(key) else { return }
+        self[keyPath: loading].insert(key)
+        defer { self[keyPath: loading].remove(key) }
+        let loaded = await result(fetch)
+        var part = self[keyPath: parts][key] ?? CoursePart()
+        part.finish(loaded)
+        self[keyPath: parts][key] = part
     }
 
     /// An assignment's own page, or an empty part before it's opened.
@@ -128,16 +263,10 @@ public final class CoursePage {
 
     /// Loads an assignment's page again, keeping what's there until it arrives.
     public func loadDetails(for assignmentID: Int) async {
-        guard !loadingAssignments.contains(assignmentID) else { return }
-        loadingAssignments.insert(assignmentID)
-        defer { loadingAssignments.remove(assignmentID) }
         let (client, courseID) = (client, courseID)
-        let loaded = await result { () async throws(CanvasError) in
+        await fill(\.assignments, assignmentID, loading: \.loadingAssignments) { () async throws(CanvasError) in
             try await client.assignmentDetails(courseID: courseID, assignmentID: assignmentID)
         }
-        var part = details(for: assignmentID)
-        part.finish(loaded)
-        assignments[assignmentID] = part
     }
 }
 
