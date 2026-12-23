@@ -134,6 +134,33 @@ struct WhatIfTests {
         #expect(kept.outcome == .needs(percent: 70, points: [3: 7]))
     }
 
+    @Test("Scores to try are rounded up to hundredths, so they still get there, but never past full marks")
+    func scoresToTry() {
+        let course = pointsCourse(gradeGroup(1, work(1, 2, of: 10), work(2, nil, of: 10), work(3, nil, of: 2.345), work(4, nil, of: 10)))
+        #expect(course.scoresToTry([2: 3.335, 3: 2.345, 4: 7]) == [2: 3.34, 3: 2.345, 4: 7])
+        #expect(course.scoresToTry([2: 3.3300000000000001, 3: 2.3449]) == [2: 3.33, 3: 2.345])
+        #expect(course.scoresToTry([2: 10.5]) == [2: 10.5]) // already past full marks (extra credit)
+
+        // The same percent on each lands between hundredths (4.895 of 10), as in the review of #59.
+        let need = course.need(GradeTarget(percent: 40), on: [2, 3, 4])
+        guard case .needs(_, let points) = need.outcome else { Issue.record("expected an answer"); return }
+        #expect(course.applying(course.scoresToTry(points)).grade().percent! >= 40)
+    }
+
+    @Test("A group that drops both its lowest and highest scores is flagged: more there can lower the grade")
+    func dropsBoth() {
+        let course = pointsCourse(
+            gradeGroup(1, dropLowest: 1, dropHighest: 1, work(1, 80, of: 100), work(2, 17.5, of: 25), work(3, 80, of: 100), work(4, nil, of: 50)),
+            gradeGroup(2, work(5, nil, of: 10))
+        )
+        let need = course.need(GradeTarget(percent: 79), on: [4])
+        #expect(need.uncertain == [4])
+        #expect(course.need(GradeTarget(percent: 79), on: [5]).uncertain.isEmpty)
+        // Why: full marks aren't the best score here, so the search calls 79% out of reach.
+        #expect(need.outcome == .impossible(atBest: 78))
+        #expect(course.applying([4: 39]).grade().percent == 79.33)
+    }
+
     @Test("Every answer gets there, and a hundredth less doesn't", arguments: 0..<300)
     func minimal(seed: Int) throws {
         var random = SeededRandom(seed: UInt64(seed))
@@ -153,6 +180,8 @@ struct WhatIfTests {
                 #expect(!reaches(Dictionary(uniqueKeysWithValues: items.map { ($0, book.assignment($0)!.pointsPossible) })))
             case .needs(let percent, let points):
                 #expect(reaches(points), "seed \(seed)")
+                // As typed, rounded up to hundredths, it still gets there.
+                if need.uncertain.isEmpty { #expect(reaches(book.scoresToTry(points)), "seed \(seed)") }
                 if items.count == 1, let id = items.first, let score = points[id] {
                     // A hundredth of a point less; full marks may not be a whole hundredth.
                     let full = book.assignment(id)!.pointsPossible

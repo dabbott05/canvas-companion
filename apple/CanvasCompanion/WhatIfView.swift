@@ -118,6 +118,8 @@ private struct WhatIfField: View {
         .onAppear { text = score.map(Format.number) ?? "" }
         .onChange(of: text) { _, new in
             let trimmed = new.trimmingCharacters(in: .whitespaces)
+            // Showing a score isn't typing one: 4.895 shows as 4.9 but stays 4.895.
+            if let score, trimmed == Format.number(score) { return }
             if trimmed.isEmpty {
                 score = nil
             } else if let value = Format.typedNumber(trimmed), value >= 0 {
@@ -138,11 +140,6 @@ extension Format {
     static func typedNumber(_ text: String) -> Double? {
         guard let value = try? Double(text, format: .number), value.isFinite else { return nil }
         return value
-    }
-
-    /// Points needed, rounded up to hundredths, so reaching the shown score is always enough.
-    static func needed(_ points: Double) -> String {
-        number((points * 100 - 1e-6).rounded(.up) / 100)
     }
 }
 
@@ -258,17 +255,6 @@ struct GradeNeedSheet: View {
                 notesSection
             }
             .formStyle(.grouped)
-            #if os(macOS)
-            // A Mac sheet doesn't show its navigation title.
-            .safeAreaInset(edge: .top, spacing: 0) {
-                Text("What do I need?")
-                    .font(.title2.weight(.semibold))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 20)
-                    .padding(.top, 16)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            #endif
             .navigationTitle("What do I need?")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -367,14 +353,16 @@ struct GradeNeedSheet: View {
                 } icon: {
                     Image(systemName: "xmark.octagon.fill").foregroundStyle(.red)
                 }
-            case .needs(let percent, let points):
+            case .needs(let percent, let exact):
+                // As you'd type them: rounded up to hundredths, so they still get there.
+                let points = book.scoresToTry(exact)
                 if let item = items.first, items.count == 1, let score = points[item.id] {
-                    Text("At least **\(Format.needed(score))/\(Format.number(item.pointsPossible ?? 0))** (\(Format.percent(percent))) on \(item.name).")
+                    Text("At least **\(Format.number(score))/\(Format.number(item.pointsPossible ?? 0))** (\(Format.percent(percent))) on \(item.name).")
                 } else {
                     Text("At least **\(Format.percent(percent))** on each:")
                     ForEach(items) { item in
                         LabeledContent(item.name) {
-                            Text("\(Format.needed(points[item.id] ?? 0))/\(Format.number(item.pointsPossible ?? 0))").monospacedDigit()
+                            Text("\(Format.number(points[item.id] ?? 0))/\(Format.number(item.pointsPossible ?? 0))").monospacedDigit()
                         }
                     }
                 }
@@ -399,6 +387,14 @@ struct GradeNeedSheet: View {
             Label(
                 "\(at) \(names(need.dropped)), so \(need.dropped.count == 1 ? "it doesn't" : "they don't") change the grade.",
                 systemImage: "arrow.down.circle"
+            )
+            .font(.callout)
+            .foregroundStyle(.secondary)
+        }
+        if !need.uncertain.isEmpty {
+            Label(
+                "\(names(need.uncertain)) \(need.uncertain.count == 1 ? "is" : "are") in a group that drops both its lowest and highest scores, where a higher score can sometimes lower your grade. Take this answer as a guide.",
+                systemImage: "exclamationmark.triangle"
             )
             .font(.callout)
             .foregroundStyle(.secondary)
@@ -436,7 +432,7 @@ struct GradeNeedSheet: View {
                             case .guaranteed: Text("Already there").foregroundStyle(.green)
                             case .impossible: Text("Out of reach").foregroundStyle(.secondary)
                             case .needs(let percent, let scores):
-                                Text("\(Format.needed(scores[last] ?? 0))/\(Format.number(points)) (\(Format.percent(percent)))")
+                                Text("\(Format.number(book.scoresToTry(scores)[last] ?? 0))/\(Format.number(points)) (\(Format.percent(percent)))")
                                     .monospacedDigit()
                             }
                         }

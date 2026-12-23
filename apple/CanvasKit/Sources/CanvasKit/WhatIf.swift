@@ -43,6 +43,10 @@ public struct GradeNeed: Sendable, Equatable {
     public var dropped: Set<Int>
     /// Assignments in a group whose drop rules could leave them out.
     public var droppable: Set<Int>
+    /// Assignments in a group that drops both its lowest and its highest scores. A higher score
+    /// there can lower the grade (it may become the highest and be dropped), so for these the
+    /// answer is a guide: more may not always be enough, and "out of reach" may not be.
+    public var uncertain: Set<Int>
 }
 
 /// For several assignments: what you'd need on one, for a score on the others.
@@ -96,6 +100,28 @@ extension GradeBook {
         }
     }
 
+    /// Whether this assignment's group drops both its lowest and its highest scores, where a
+    /// higher score can lower the grade.
+    func dropsBothWays(_ id: Int) -> Bool {
+        groups.contains { group in
+            group.dropLowest > 0 && group.dropHighest > 0 && !group.neverDrop.contains(id)
+                && group.assignments.contains { $0.id == id }
+        }
+    }
+
+    /// Scores to try from an answer, as they'd be typed: each rounded up to a hundredth of a
+    /// point, so it still reaches the target, but no higher than full marks.
+    public func scoresToTry(_ points: [Int: Double]) -> [Int: Double] {
+        points.reduce(into: [:]) { result, entry in
+            var exact = Decimal(written: entry.value) * 100
+            var hundredths = Decimal()
+            NSDecimalRound(&hundredths, &exact, 0, .up)
+            let rounded = (hundredths / 100).double
+            let full = assignment(entry.key)?.pointsPossible ?? rounded
+            result[entry.key] = entry.value <= full ? min(rounded, full) : rounded
+        }
+    }
+
     /// The grade, as Canvas shows it, with each of these assignments at a percent of its points.
     public func grade(with items: [Int], at percent: Double) -> CourseGrade {
         applying(scores(items, hundredthsOfPercent: Int((percent * 100).rounded()))).grade(.current)
@@ -111,9 +137,17 @@ extension GradeBook {
         let items = ids.compactMap(assignment).filter { $0.counts && $0.pointsPossible > 0 && seen.insert($0.id).inserted }
         let itemIDs = items.map(\.id)
         let droppable = Set(itemIDs.filter(canBeDropped))
+        let uncertain = Set(itemIDs.filter(dropsBothWays))
         func reaches(_ grade: CourseGrade) -> Bool { (grade.percent ?? -.infinity) >= target.percent }
         func answer(_ outcome: GradeNeed.Outcome, _ grade: CourseGrade) -> GradeNeed {
-            GradeNeed(target: target, items: itemIDs, outcome: outcome, dropped: grade.dropped.intersection(itemIDs), droppable: droppable)
+            GradeNeed(
+                target: target,
+                items: itemIDs,
+                outcome: outcome,
+                dropped: grade.dropped.intersection(itemIDs),
+                droppable: droppable,
+                uncertain: uncertain
+            )
         }
 
         let worst = applying(scores(itemIDs, hundredthsOfPercent: 0)).grade(.current)
@@ -160,7 +194,9 @@ extension GradeBook {
 }
 
 /// The lowest step from 0 to `top` that `reaches`, given that `top` does and 0 doesn't, and that
-/// a higher step never does worse. Grades only go up as scores go up, drop rules included.
+/// a higher step never does worse. Grades only go up as scores go up, with one exception: in a
+/// group that drops both its lowest and its highest scores, a higher score can lower the grade.
+/// Answers for those say so (`GradeNeed.uncertain`).
 private func lowestStep(upTo top: Int, _ reaches: (Int) -> Bool) -> Int {
     var low = 0, high = top
     while high - low > 1 {
