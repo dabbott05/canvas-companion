@@ -39,6 +39,23 @@ struct RichTextTests {
         #expect(!links(text.blocks).contains { $0.host() == "tracker.example" })
     }
 
+    @Test("Only web and email links open: files on the device, data, other apps and page anchors don't")
+    func linkSchemes() {
+        let text = read("""
+            <p><a href="file:///etc/hosts">a file</a> <a href="data:text/html,hi">data</a> <a href="ftp://files.example/a">ftp</a>
+               <a href="vbscript:run">vb</a> <a href="facetime:someone@example.com">call</a> <a href="#notes">anchor</a>
+               <a href="https://school.example.edu/courses/1">web</a> <a href="mailto:prof@school.example.edu">email</a>
+               <a href="/courses/1/pages/intro">relative</a></p>
+            """)
+        #expect(links(text.blocks).map(\.absoluteString) == [
+            "https://school.example.edu/courses/1",
+            "mailto:prof@school.example.edu",
+            "https://school.example.edu/courses/1/pages/intro"
+        ])
+        // The words stay, without the links.
+        #expect(text.plainText.contains("a file data ftp vb call anchor web email relative"))
+    }
+
     @Test("Headings, paragraphs, lists, quotes and code keep their structure")
     func structure() {
         let text = read("""

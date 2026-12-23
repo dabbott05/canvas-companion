@@ -172,6 +172,12 @@ final class AppModel {
         await reconnectIfNeeded(page)
     }
 
+    /// Loads a course's announcements for one announcement's page, and again if it isn't there yet.
+    func openAnnouncement(_ id: Int, in page: CoursePage) async {
+        await page.openAnnouncement(id)
+        await reconnectIfNeeded(page)
+    }
+
     /// Loads a course's announcements again.
     func refreshAnnouncements(_ page: CoursePage) async {
         await page.loadAnnouncements()
