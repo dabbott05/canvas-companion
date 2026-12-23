@@ -190,7 +190,7 @@ struct CourseWorkTests {
 
         #expect(details.assignment.name == "Essay 1")
         #expect(details.assignment.groupID == 1)
-        #expect(details.description == ["Prompt", "Write about cells.\nKeep it short.", "• One page", "• Cite & quote"])
+        #expect(outline(details.description) == ["## Prompt", "Write about **cells**.\nKeep it short.", "- One page", "- Cite & quote"])
 
         let rubric = try #require(details.rubric)
         #expect(rubric.title == "Essay rubric")
@@ -214,16 +214,6 @@ struct CourseWorkTests {
         #expect(details.rubric?.criteria.allSatisfy { $0.assessment == nil } == true)
         #expect(details.rubric?.score == nil)
         #expect(details.comments.isEmpty)
-    }
-
-    @Test("Instructions become paragraphs: scripts dropped, lists bulleted, line breaks kept, tables by row")
-    func paragraphs() {
-        #expect(htmlParagraphs(nil) == [])
-        #expect(htmlParagraphs("<p>One&nbsp;two</p>\n\n<p>  Three  </p>") == ["One two", "Three"])
-        #expect(htmlParagraphs("<style>p{}</style><div>Line 1<br/>Line 2</div><script>x()</script>") == ["Line 1\nLine 2"])
-        #expect(htmlParagraphs("<ol><li>First</li><li></li><li>Second &#x2019;s</li></ol>") == ["• First", "• Second \u{2019}s"])
-        #expect(htmlParagraphs("<table><tr><td>A</td><td>B</td></tr><tr><td>C</td></tr></table>") == ["A B", "C"])
-        #expect(htmlParagraphs("Plain text with <a href=\"x\">a link</a>") == ["Plain text with a link"])
     }
 }
 

@@ -206,16 +206,11 @@ private struct AssignmentDetailsView: View {
 
     private var instructions: some View {
         Panel(title: "Instructions") {
-            VStack(alignment: .leading, spacing: 10) {
+            Group {
                 if details.description.isEmpty {
                     Text("No instructions in Canvas.").foregroundStyle(.secondary)
                 } else {
-                    ForEach(Array(details.description.enumerated()), id: \.offset) { _, paragraph in
-                        Text(paragraph).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                    }
-                    // Until the app shows Canvas's HTML itself (#36).
-                    Link("See links, images and formatting in Canvas", destination: assignment.url)
-                        .font(.caption)
+                    RichTextView(text: details.description)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -2,7 +2,8 @@ import Foundation
 
 // Turns the HTML that instructors write in Canvas into plain text, for snippets and the
 // syllabus check. Ported from src/main/html.ts. It matches unicode scalars, not grapheme
-// clusters, so it treats text the way the JavaScript version does.
+// clusters, so it treats text the way the JavaScript version does. `RichText` keeps the
+// formatting, for whole pages.
 
 private let namedEntities: [String: String] = [
     "amp": "&",
@@ -31,39 +32,6 @@ public func stripHTML(_ html: String?) -> String {
     decodeEntities(&text)
     text.replace(/\s+/.matchingSemantics(.unicodeScalar), with: " ")
     return text.trimmingCharacters(in: .whitespacesAndNewlines)
-}
-
-/// The text of an HTML fragment as paragraphs, for showing an instructor's text plainly until
-/// the app shows Canvas HTML itself (#36). Paragraphs, headings, list items and table rows each
-/// become a paragraph, list items start with "• ", and line breaks are kept. Links and images
-/// are left out.
-public func htmlParagraphs(_ html: String?) -> [String] {
-    guard let html, !html.isEmpty else { return [] }
-    var text = html
-    text.replace(/<(script|style)[\s\S]*?<\/\1>/.ignoresCase().matchingSemantics(.unicodeScalar), with: " ")
-    text.replace(/<li\b[^>]*>/.ignoresCase().matchingSemantics(.unicodeScalar), with: "\n\n• ")
-    text.replace(/<br\s*\/?>/.ignoresCase().matchingSemantics(.unicodeScalar), with: "\n")
-    text.replace(
-        /<\/?(?:p|div|h\d|ul|ol|li|tr|table|blockquote|pre|section|article|header|footer)\b[^>]*>/
-            .ignoresCase().matchingSemantics(.unicodeScalar),
-        with: "\n\n"
-    )
-    text.replace(/<\/t[dh]>/.ignoresCase().matchingSemantics(.unicodeScalar), with: "  ")
-    text.replace(/<[^>]+>/.matchingSemantics(.unicodeScalar), with: "")
-    decodeEntities(&text)
-    return text
-        .split(separator: /\n[ \t\r\f\u{A0}]*\n\s*/.matchingSemantics(.unicodeScalar))
-        .map { paragraph in
-            paragraph
-                .split(separator: "\n", omittingEmptySubsequences: false)
-                .map { line in
-                    line.replacing(/[ \t\r\f\u{A0}]+/.matchingSemantics(.unicodeScalar), with: " ")
-                        .trimmingCharacters(in: .whitespaces)
-                }
-                .filter { !$0.isEmpty }
-                .joined(separator: "\n")
-        }
-        .filter { !$0.isEmpty && $0 != "•" }
 }
 
 /// Decodes "&amp;", "&#39;", "&#x2019;" and the named entities above, leaving others as written.

@@ -23,6 +23,9 @@ enum Route: Hashable {
     case assignments(courseID: Int)
     case grades(courseID: Int)
     case assignment(courseID: Int, assignmentID: Int)
+    case announcements(courseID: Int)
+    case announcement(courseID: Int, announcementID: Int)
+    case syllabus(courseID: Int)
 }
 
 struct RootView: View {
@@ -38,6 +41,9 @@ struct RootView: View {
                 case .assignments(let id): AssignmentsView(courseID: id)
                 case .grades(let id): GradesView(courseID: id)
                 case .assignment(let courseID, let assignmentID): AssignmentView(courseID: courseID, assignmentID: assignmentID)
+                case .announcements(let id): AnnouncementsView(courseID: id)
+                case .announcement(let courseID, let announcementID): AnnouncementView(courseID: courseID, announcementID: announcementID)
+                case .syllabus(let id): SyllabusView(courseID: id)
                 }
             }
         }

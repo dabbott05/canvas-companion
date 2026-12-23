@@ -296,6 +296,15 @@ struct RawAnnouncement: Decodable, Sendable {
         let displayName: String?
     }
 
+    /// A file attached to the announcement. Its url downloads it from Canvas.
+    struct Attachment: Decodable, Sendable {
+        let id: Int
+        let displayName: String?
+        let filename: String?
+        let url: String?
+        let size: Int?
+    }
+
     let id: Int
     let title: String
     let contextCode: String?
@@ -304,6 +313,28 @@ struct RawAnnouncement: Decodable, Sendable {
     let message: String?
     let userName: String?
     let author: Author?
+    /// "read" or "unread", for the Announcements page. It and the attachments are only shown,
+    /// so an odd value there doesn't lose the announcement.
+    let readState: String?
+    let attachments: [Lenient<Attachment>]?
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, contextCode, postedAt, htmlUrl, message, userName, author, readState, attachments
+    }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        title = try c.decode(String.self, forKey: .title)
+        contextCode = try c.decodeIfPresent(String.self, forKey: .contextCode)
+        postedAt = try c.decodeIfPresent(String.self, forKey: .postedAt)
+        htmlUrl = try c.decode(String.self, forKey: .htmlUrl)
+        message = try c.decodeIfPresent(String.self, forKey: .message)
+        userName = try c.decodeIfPresent(String.self, forKey: .userName)
+        author = try c.decodeIfPresent(Author.self, forKey: .author)
+        readState = c.soft(String.self, forKey: .readState)
+        attachments = c.soft([Lenient<Attachment>].self, forKey: .attachments)
+    }
 }
 
 struct RawTab: Decodable, Sendable {
