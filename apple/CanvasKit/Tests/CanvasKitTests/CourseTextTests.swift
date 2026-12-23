@@ -134,6 +134,24 @@ struct CoursePageTextTests {
         #expect(canvas.requests.count { $0.url?.path() == TextFixture.announcements } == 2)
     }
 
+    @Test("An announcement's page loads the list again when the announcement isn't in it yet")
+    func newAnnouncement() async throws {
+        let canvas = TextFixture.canvas(TextFixture.normal)
+        let page = CoursePage(courseID: 401, courseName: "BIO 201", client: try canvas.client())
+        func loads() -> Int { canvas.requests.count { $0.url?.path() == TextFixture.announcements } }
+
+        await page.openAnnouncement(9)
+        #expect(loads() == 1)
+        await page.openAnnouncement(9)
+        await page.openAnnouncement(7)
+        #expect(loads() == 1)
+
+        // Posted after the list loaded.
+        await page.openAnnouncement(10)
+        #expect(loads() == 2)
+        #expect(page.announcements.value?.count == 3)
+    }
+
     @Test("A syllabus Canvas won't show is unavailable, and a rejected token counts as one")
     func refusedAndRejected() async throws {
         var replies = TextFixture.normal

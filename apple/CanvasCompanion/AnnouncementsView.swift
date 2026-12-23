@@ -100,7 +100,8 @@ struct AnnouncementView: View {
             title: "Announcement",
             part: \.announcements,
             isLoading: \.isLoadingAnnouncements,
-            open: { await $0.openAnnouncements($1) },
+            // A new announcement may not be in the list loaded earlier, so that loads again.
+            open: { [announcementID] in await $0.openAnnouncement(announcementID, in: $1) },
             refresh: { await $0.refreshAnnouncements($1) },
             canvasURL: { $0.url.appending(path: "discussion_topics/\(announcementID)") }
         ) { course, _, announcements in

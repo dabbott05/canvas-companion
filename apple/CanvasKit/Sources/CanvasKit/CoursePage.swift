@@ -119,6 +119,13 @@ public final class CoursePage {
         await loadAnnouncements()
     }
 
+    /// Loads the announcements for one announcement's page: the first time, and again when that
+    /// one isn't in the list, since it may have been posted after the list loaded.
+    public func openAnnouncement(_ id: Int) async {
+        if announcements.isSettled, announcements.value?.contains(where: { $0.id == id }) != false { return }
+        await loadAnnouncements()
+    }
+
     /// Loads the announcements again, keeping what's there until they arrive.
     public func loadAnnouncements() async {
         let (client, courseID) = (client, courseID)
